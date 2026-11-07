@@ -170,17 +170,18 @@ export function getStoreCustomerPreviewUrl(
 }
 
 export function getStorePublicShareUrl(
-  slug: string,
+  store: { slug: string; subdomain?: string | null; customDomain?: string | null },
   isLive: boolean = false,
   previewSecret?: string
 ): string {
   const origin = getStorefrontUrl();
+
   if (isLive) {
-    return `${origin}/store/${slug}`;
+    return getPublicStoreUrl(store, origin);
   }
-  const params = new URLSearchParams({ preview: 'true' });
-  if (previewSecret && previewSecret.trim()) {
-    params.set('previewSecret', previewSecret.trim());
-  }
-  return `${origin}/store/${slug}?${params.toString()}`;
+
+  return getPublicStoreUrl(store, origin, {
+    preview: true,
+    previewSecret,
+  });
 }

@@ -346,9 +346,9 @@ export default function OnboardingPage() {
                 </div>
                 {slugSuggestion && (
                   <div className="mt-3 text-xs break-all" style={{ color: 'var(--merchant-text-secondary)' }} aria-live="polite">
-                    <p>{slugSuggestion.available ? '✓ Available' : 'This URL is taken or reserved. Suggested URL:'}</p>
-                    <p className="mt-1 font-mono">{getPublicStoreUrl(slugSuggestion.slug, getStorefrontUrl())}</p>
-                    <p className="mt-1">Your URL is reserved when you finish setup. Different stores can share a business name.</p>
+                    <p>{slugSuggestion.available ? '✓ Suggested store identifier is available' : 'This identifier is taken or reserved. Suggested alternative:'}</p>
+                    <p className="mt-1 font-mono">{slugSuggestion.slug}</p>
+                    <p className="mt-1">Your final LetZShop storefront subdomain will be assigned and confirmed when you complete setup. Different stores can share a business name.</p>
                   </div>
                 )}
                 {businessNameTouched && !businessName.trim() && (

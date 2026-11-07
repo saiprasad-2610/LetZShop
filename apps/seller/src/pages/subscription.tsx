@@ -290,7 +290,7 @@ export default function SubscriptionPage() {
 
             {isLive && store?.slug && (
               <a
-                href={getPublicStoreUrl(store.slug, getStorefrontUrl())}
+                href={getPublicStoreUrl(store, getStorefrontUrl())}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg shadow-sm transition self-start sm:self-auto shrink-0"

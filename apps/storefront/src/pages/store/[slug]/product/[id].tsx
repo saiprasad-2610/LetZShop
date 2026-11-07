@@ -502,9 +502,14 @@ export default function ProductDetailPage() {
     }
 
     const priceText = formatPaise(currentPricePaise);
-    const prodUrl = typeof window !== 'undefined'
-      ? window.location.href
-      : `https://letzshop.store/store/${slug}/product/${id}`;
+    const publicStoreUrl = getPublicStoreUrl(
+      store?.slug
+        ? { slug: store.slug, subdomain: store.subdomain }
+        : String(slug),
+      'https://letzshop.store',
+    );
+
+    const prodUrl = `${publicStoreUrl.replace(/\/$/, '')}/product/${encodeURIComponent(String(id))}`;
 
     const greeting = `${t('storefront.enquiryGreeting')} ${store?.name || ''},`.trim();
     const interested = t('storefront.enquiryInterested');

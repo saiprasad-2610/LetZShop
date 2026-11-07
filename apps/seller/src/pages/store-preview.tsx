@@ -60,8 +60,15 @@ export default function StorePreviewPage() {
         page: activePreviewPage === 'home' ? undefined : activePreviewPage,
       })
     );
-    setPublicShareUrl(getStorePublicShareUrl(storeSlug, isLive, store?.previewSecret));
-  }, [storeSlug, isLive, activePreviewPage, store?.previewSecret]);
+    setPublicShareUrl(getStorePublicShareUrl(store, isLive, store?.previewSecret));
+  }, [
+    storeSlug,
+    isLive,
+    activePreviewPage,
+    store?.previewSecret,
+    store?.subdomain,
+    store?.customDomain,
+  ]);
 
   useEffect(() => {
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {

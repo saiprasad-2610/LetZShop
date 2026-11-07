@@ -1541,7 +1541,7 @@ export default function ReviewsPage() {
                         </Link>
                       )}
                       <a
-                        href={getPublicStoreUrl(selectedReview.store.slug, getStorefrontUrl())}
+                        href={getPublicStoreUrl(selectedReview.store, getStorefrontUrl())}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="admin-secondary text-xs px-2.5 py-1 inline-flex items-center gap-1 font-semibold"
@@ -1558,7 +1558,7 @@ export default function ReviewsPage() {
                       <span className="font-bold text-admin-text">{selectedReview.product.name}</span>
                     </div>
                     <a
-                      href={`${getStorefrontUrl()}/store/${selectedReview.store.slug}/product/${selectedReview.product.slug || selectedReview.product.id}`}
+                      href={`${getPublicStoreUrl(selectedReview.store, getStorefrontUrl()).replace(/\/$/, '')}/product/${encodeURIComponent(selectedReview.product.slug || selectedReview.product.id)}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="admin-secondary text-xs px-2.5 py-1 inline-flex items-center gap-1 font-semibold"

@@ -168,15 +168,15 @@ export default function CompactDashboardPage() {
   const baseStorefrontUrl = getStorefrontUrl();
   const storefrontUrl = store?.slug
     ? store.status === 'LIVE'
-      ? getPublicStoreUrl(store.slug, baseStorefrontUrl)
-      : getPublicStoreUrl(store.slug, baseStorefrontUrl, { preview: true })
+      ? getPublicStoreUrl(store, baseStorefrontUrl)
+      : getPublicStoreUrl(store, baseStorefrontUrl, { preview: true })
     : '#';
 
   const handleShareStore = () => {
     if (!store?.slug) return;
     const url = store.status === 'LIVE'
-      ? getPublicStoreUrl(store.slug, baseStorefrontUrl)
-      : getPublicStoreUrl(store.slug, baseStorefrontUrl, { preview: true });
+      ? getPublicStoreUrl(store, baseStorefrontUrl)
+      : getPublicStoreUrl(store, baseStorefrontUrl, { preview: true });
 
     if (navigator.share && store.status === 'LIVE') {
       navigator.share({ title: store.name, url }).catch(() => {});
@@ -572,7 +572,7 @@ export default function CompactDashboardPage() {
         label: t('dashboard.viewStore'),
         action: () => {
           if (activeStore?.slug) {
-            window.open(getPublicStoreUrl(activeStore.slug, baseStorefrontUrl), '_blank');
+            window.open(getPublicStoreUrl(activeStore, baseStorefrontUrl), '_blank');
           }
         },
       },

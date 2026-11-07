@@ -295,7 +295,7 @@ export default function MerchantDetailPage() {
 
   // Primary store URLs
   const isPrimaryLive = primaryStore?.status === 'LIVE' && primaryStore?.isPubliclyAccessible;
-  const primaryStoreUrl = primaryStore?.slug ? getPublicStoreUrl(primaryStore.slug, getStorefrontUrl()) : null;
+  const primaryStoreUrl = primaryStore?.slug ? getPublicStoreUrl(primaryStore, getStorefrontUrl()) : null;
   const primaryPreviewUrl = primaryStore?.slug && primaryStore?.previewSecret
     ? getPublicStoreUrl(primaryStore, getStorefrontUrl(), { previewSecret: primaryStore.previewSecret })
     : primaryStoreUrl;
@@ -950,7 +950,7 @@ export default function MerchantDetailPage() {
                       m.stores.map((s) => {
                         const isStoreLive = s.status === 'LIVE' && s.isPubliclyAccessible;
                         const isStoreSuspended = s.status === 'SUSPENDED';
-                        const sUrl = getPublicStoreUrl(s.slug, getStorefrontUrl());
+                        const sUrl = getPublicStoreUrl(s, getStorefrontUrl());
                         const sPreviewUrl = s.previewSecret ? `${sUrl}?previewSecret=${s.previewSecret}` : sUrl;
 
                         return (

@@ -35,10 +35,13 @@ export function getPublicStoreUrl(
     typeof store === 'string'
       ? safeOptions.subdomain || store
       : store.subdomain || safeOptions.subdomain;
+  // For registered stores, prefer their canonical LetZShop subdomain.
+  // Do not use a configured custom domain unless it is explicitly requested
+  // by a caller that has independently verified domain ownership.
   const customDomain =
     typeof store === 'string'
       ? safeOptions.customDomain
-      : store.customDomain || safeOptions.customDomain;
+      : safeOptions.customDomain;
   const pagePath = safeOptions.page ? `/${safeOptions.page.replace(/^\/+/, '')}` : '';
 
   // 1. Priority 1: Verified Custom Domain

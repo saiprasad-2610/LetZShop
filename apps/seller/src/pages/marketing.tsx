@@ -32,7 +32,7 @@ export default function MarketingPage() {
 
   const curStore = storeData || store;
   const baseStorefrontUrl = getStorefrontUrl();
-  const storeUrl = curStore ? getPublicStoreUrl(curStore.slug, baseStorefrontUrl) : `${baseStorefrontUrl}/store/preview`;
+  const storeUrl = curStore ? getPublicStoreUrl(curStore, baseStorefrontUrl) : `${baseStorefrontUrl}/store/preview`;
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(storeUrl);

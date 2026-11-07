@@ -117,7 +117,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, title, actions }) => {
 
   const baseStorefrontUrl = getStorefrontUrl();
   const storefrontUrl = store?.slug
-    ? getStorePublicShareUrl(store.slug, isStorePublic, store?.previewSecret)
+    ? getStorePublicShareUrl(store, isStorePublic, store?.previewSecret)
     : null;
 
   return (

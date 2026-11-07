@@ -473,7 +473,7 @@ export const OrderDetailsDrawer: React.FC<OrderDetailsDrawerProps> = ({
 
     const effReviewToken = order.reviewToken || order.trackingToken;
     const reviewUrl = effReviewToken
-      ? buildPublicReviewUrl(store?.slug || 'store', order.orderNumber, effReviewToken)
+      ? buildPublicReviewUrl(store?.slug ? store : 'store', order.orderNumber, effReviewToken)
       : trackingUrl;
 
     const ctx = {
