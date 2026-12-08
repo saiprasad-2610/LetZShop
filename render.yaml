@@ -9,15 +9,17 @@ services:
   # 1. Backend REST API (NestJS Fastify)
   # --------------------------------------------------------------------------
   - type: web
-    name: simply-ecommerce-api
+    name: letzshop-api
     runtime: node
     plan: free
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @simply/db generate && pnpm turbo run build --filter=@simply/api...
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @simply/db generate && pnpm turbo run build --filter=@simply/api...
     startCommand: pnpm --filter @simply/db migrate && node apps/api/dist/main.js
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: "22"
       - key: DATABASE_URL
         fromDatabase:
           name: letzshop-db
@@ -47,7 +49,7 @@ services:
       - key: MEDIA_STORAGE_DRIVER
         value: local
       - key: MEDIA_PUBLIC_URL_PREFIX
-        value: https://simply-ecommerce-api.onrender.com/media/file
+        value: https://letzshop-api.onrender.com/media/file
 
   # --------------------------------------------------------------------------
   # 2. Customer Storefront (Next.js)
@@ -56,13 +58,15 @@ services:
     name: letzshop-storefront
     runtime: node
     plan: free
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @simply/db generate && pnpm turbo run build --filter=@simply/storefront...
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @simply/db generate && pnpm turbo run build --filter=@simply/storefront...
     startCommand: pnpm --filter @simply/storefront exec next start -p $PORT
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: "22"
       - key: NEXT_PUBLIC_API_URL
-        value: https://simply-ecommerce-api.onrender.com
+        value: https://letzshop-api.onrender.com
       - key: NEXT_PUBLIC_SELLER_URL
         value: https://letzshop-seller.onrender.com
 
@@ -73,13 +77,15 @@ services:
     name: letzshop-seller
     runtime: node
     plan: free
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @simply/db generate && pnpm turbo run build --filter=@simply/seller...
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @simply/db generate && pnpm turbo run build --filter=@simply/seller...
     startCommand: pnpm --filter @simply/seller exec next start -p $PORT
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: "22"
       - key: NEXT_PUBLIC_API_URL
-        value: https://simply-ecommerce-api.onrender.com
+        value: https://letzshop-api.onrender.com
       - key: NEXT_PUBLIC_STOREFRONT_URL
         value: https://letzshop-storefront.onrender.com
       - key: NEXT_PUBLIC_SELLER_URL
@@ -92,10 +98,12 @@ services:
     name: letzshop-admin
     runtime: node
     plan: free
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @simply/db generate && pnpm turbo run build --filter=@simply/admin...
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @simply/db generate && pnpm turbo run build --filter=@simply/admin...
     startCommand: pnpm --filter @simply/admin exec next start -p $PORT
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: "22"
       - key: NEXT_PUBLIC_API_URL
-        value: https://simply-ecommerce-api.onrender.com
+        value: https://letzshop-api.onrender.com
