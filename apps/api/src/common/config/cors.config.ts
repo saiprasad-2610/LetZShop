@@ -181,6 +181,7 @@ export function parseAndValidateCorsOrigins(
 export function isOriginAllowed(
   origin: string | undefined,
   allowedOrigins: Set<string>,
+  isProduction: boolean = process.env.NODE_ENV === 'production',
 ): boolean {
   if (!origin) {
     return false;
@@ -189,7 +190,22 @@ export function isOriginAllowed(
   try {
     const parsed = new URL(origin);
     const candidate = parsed.origin.toLowerCase();
-    return allowedOrigins.has(candidate);
+    if (allowedOrigins.has(candidate)) {
+      return true;
+    }
+
+    // In development / local testing mode: allow merchant subdomain origins like http://*.localhost:3000
+    if (!isProduction && parsed.protocol === 'http:') {
+      const hostname = parsed.hostname.toLowerCase();
+      if (
+        (hostname.endsWith('.localhost') || hostname === 'localhost') &&
+        (parsed.port === '3000' || parsed.port === '3001' || parsed.port === '3002')
+      ) {
+        return true;
+      }
+    }
+
+    return false;
   } catch {
     return false;
   }
@@ -222,7 +238,7 @@ export function createCorsOptions(options?: CorsConfigOptions): FastifyCorsOptio
         return cb(null, true);
       }
 
-      if (isOriginAllowed(origin, allowedOriginsSet)) {
+      if (isOriginAllowed(origin, allowedOriginsSet, isProduction)) {
         return cb(null, true);
       }
 

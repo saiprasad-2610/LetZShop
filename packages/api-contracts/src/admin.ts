@@ -56,6 +56,7 @@ export interface AdminPlan {
   maxStaff: number;
   maxStorageMb: number;
   customDomainAllowed: boolean;
+  bulkImportAllowed?: boolean;
   isPublic: boolean;
   gstEnabled?: boolean;
   gstPercent?: number;

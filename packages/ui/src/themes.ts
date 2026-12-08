@@ -32,7 +32,41 @@ export interface ThemeConfig {
   spacingDensity: 'generous' | 'compact' | 'comfortable' | 'dense' | 'airy';
   backgroundTreatment: 'clean' | 'warm-tint' | 'cool-slate' | 'editorial-subtle' | 'high-contrast';
   defaultSectionOrder: string[];
+  isFlagship?: boolean;
+  architectureSummary?: string;
 }
+
+export const FLAGSHIP_THEME_CODES = [
+  'modern_editorial',
+  'modern_commerce',
+  'luxury_boutique',
+  'organic_natural',
+  'bold_creative',
+] as const;
+
+export type FlagshipThemeCode = (typeof FLAGSHIP_THEME_CODES)[number];
+
+export function isFlagshipTheme(code?: string | null): code is FlagshipThemeCode {
+  return Boolean(code && (FLAGSHIP_THEME_CODES as readonly string[]).includes(code));
+}
+
+export interface HomepageSectionMeta {
+  id: string;
+  label: string;
+  description: string;
+}
+
+export const HOMEPAGE_SECTION_REGISTRY: HomepageSectionMeta[] = [
+  { id: 'hero', label: 'Hero Showcase / Auto-Slider', description: 'Primary sliding banners, headline, and CTA controls' },
+  { id: 'flash_deals', label: 'Flash Deals & Countdown', description: 'Time-limited offers and discounted catalog picks' },
+  { id: 'categories', label: 'Category Gallery / Collections', description: 'Interactive category cards derived from your store' },
+  { id: 'featured_products', label: 'Featured Showcase Grid', description: 'Primary product grid, editorial mosaic, or asymmetric showcase' },
+  { id: 'trending_carousel', label: 'Trending Horizontal Carousel', description: 'Swipeable horizontal rail of popular & best-selling items' },
+  { id: 'editorial_story', label: 'Brand Story & Benefits', description: 'Brand narrative, values pillars, and visual showcase' },
+  { id: 'promo_banner', label: 'Promotional Spotlight Banner', description: 'Full-width promotional callout banner' },
+  { id: 'testimonials', label: 'Customer Testimonials Slider', description: 'Verified buyer reviews & trust highlights' },
+  { id: 'recently_viewed', label: 'Recently Viewed Products', description: 'Personalized shelf of items the shopper recently explored' },
+];
 
 export const FOUNDATIONAL_THEMES: Record<string, ThemeConfig> = {
   atelier: {
@@ -476,6 +510,206 @@ export const FOUNDATIONAL_THEMES: Record<string, ThemeConfig> = {
       'testimonials',
       'about_business',
       'contact',
+    ],
+  },
+
+  // ============================================================================
+  // 5 FLAGSHIP ARCHITECTURAL THEMES (Independently Designed Storefront Systems)
+  // ============================================================================
+
+  modern_editorial: {
+    code: 'modern_editorial',
+    name: 'Modern Editorial',
+    isFlagship: true,
+    architectureSummary: 'Airy editorial hero slider, 6-col top category strip, clean showcase cards, lookbook highlights & brand launch split',
+    tagline: 'Editorial Lookbook & Multi-Tile Showcase',
+    bestFor: 'Fragrances, fashion, accessories, skincare, curated lifestyle brands',
+    palette: {
+      primary: '#18181B',
+      accent: '#C2410C',
+      background: '#FFFFFF',
+      surface: '#FAF9F7',
+      text: '#18181B',
+      muted: '#52525B',
+      border: '#E7E5E4',
+    },
+    typography: {
+      heading: 'Playfair Display',
+      body: 'Plus Jakarta Sans',
+    },
+    headerStyle: 'minimal-center',
+    heroStyle: 'split-editorial',
+    cardStyle: 'minimal-bleed',
+    buttonStyle: 'sharp-pill',
+    imageRatio: '1/1',
+    spacingDensity: 'comfortable',
+    backgroundTreatment: 'clean',
+    defaultSectionOrder: [
+      'hero',
+      'categories',
+      'featured_products',
+      'promo_banner',
+      'editorial_story',
+      'trending_carousel',
+      'testimonials',
+      'recently_viewed',
+    ],
+  },
+
+  modern_commerce: {
+    code: 'modern_commerce',
+    name: 'Modern Commerce',
+    isFlagship: true,
+    architectureSummary: 'Bright commerce carousel, pill-tagged department cards, dual promo split, flash deals countdown & quick-add catalog',
+    tagline: 'Bright Market & Conversion Engine',
+    bestFor: 'Groceries, gourmet food, electronics, home essentials, everyday retail stores',
+    palette: {
+      primary: '#166534',
+      accent: '#CA8A04',
+      background: '#FFFFFF',
+      surface: '#F4FAF5',
+      text: '#14532D',
+      muted: '#4B5563',
+      border: '#DCFCE7',
+    },
+    typography: {
+      heading: 'Plus Jakarta Sans',
+      body: 'Inter',
+    },
+    headerStyle: 'quick-search-bar',
+    heroStyle: 'full-banner',
+    cardStyle: 'elevated-modern',
+    buttonStyle: 'rounded-heavy',
+    imageRatio: '1/1',
+    spacingDensity: 'compact',
+    backgroundTreatment: 'warm-tint',
+    defaultSectionOrder: [
+      'hero',
+      'promo_banner',
+      'categories',
+      'featured_products',
+      'flash_deals',
+      'editorial_story',
+      'trending_carousel',
+      'testimonials',
+      'recently_viewed',
+    ],
+  },
+
+  luxury_boutique: {
+    code: 'luxury_boutique',
+    name: 'Luxury Boutique',
+    isFlagship: true,
+    architectureSummary: 'Luminous blush-pearl hero, framed square category gallery, wide mid-page campaign banner & refined serif boutique grid',
+    tagline: 'Luminous Blush-Pearl & Rose-Gold Maison',
+    bestFor: 'Fine jewellery, watches, luxury accessories, bridal, designer gifting',
+    palette: {
+      primary: '#4A1D2C',
+      accent: '#B48348',
+      background: '#FFFDFC',
+      surface: '#FCF5F6',
+      text: '#2D161E',
+      muted: '#6E5A60',
+      border: '#F1E2E5',
+    },
+    typography: {
+      heading: 'Cinzel',
+      body: 'Plus Jakarta Sans',
+    },
+    headerStyle: 'minimal-center',
+    heroStyle: 'lifestyle-immersive',
+    cardStyle: 'framed-luxury',
+    buttonStyle: 'sharp-pill',
+    imageRatio: '1/1',
+    spacingDensity: 'comfortable',
+    backgroundTreatment: 'editorial-subtle',
+    defaultSectionOrder: [
+      'hero',
+      'categories',
+      'promo_banner',
+      'featured_products',
+      'trending_carousel',
+      'editorial_story',
+      'testimonials',
+      'recently_viewed',
+    ],
+  },
+
+  organic_natural: {
+    code: 'organic_natural',
+    name: 'Organic & Natural',
+    isFlagship: true,
+    architectureSummary: 'Sage botanical hero, crisp bordered product row, dark-overlay category tiles & circular radial Benefits centerpiece',
+    tagline: 'Sage Botanicals & Radial Benefits Hub',
+    bestFor: 'Botanical skincare, herbal wellness, organic tea/food, clean living stores',
+    palette: {
+      primary: '#3F5237',
+      accent: '#B45309',
+      background: '#FAFAF7',
+      surface: '#F1F4EC',
+      text: '#1F2937',
+      muted: '#526058',
+      border: '#DCE3D3',
+    },
+    typography: {
+      heading: 'DM Serif Display',
+      body: 'Plus Jakarta Sans',
+    },
+    headerStyle: 'sticky-action',
+    heroStyle: 'organic-showcase',
+    cardStyle: 'rounded-soft',
+    buttonStyle: 'sharp-pill',
+    imageRatio: '1/1',
+    spacingDensity: 'comfortable',
+    backgroundTreatment: 'warm-tint',
+    defaultSectionOrder: [
+      'hero',
+      'featured_products',
+      'categories',
+      'editorial_story',
+      'trending_carousel',
+      'testimonials',
+      'recently_viewed',
+    ],
+  },
+
+  bold_creative: {
+    code: 'bold_creative',
+    name: 'Bold Creative',
+    isFlagship: true,
+    architectureSummary: 'Vibrant pastel studio hero, dual rounded campaign split tiles, 5-col photo category grid & crisp best-seller shelf',
+    tagline: 'Pastel Studio & Modern Brand Showcase',
+    bestFor: 'Beauty, cosmetics, fashion, trendy gifts, youth & modern D2C stores',
+    palette: {
+      primary: '#1E1B4B',
+      accent: '#DB2777',
+      background: '#FFFFFF',
+      surface: '#FFF5F8',
+      text: '#18181B',
+      muted: '#52525B',
+      border: '#FCE7F3',
+    },
+    typography: {
+      heading: 'Montserrat',
+      body: 'Plus Jakarta Sans',
+    },
+    headerStyle: 'sticky-action',
+    heroStyle: 'full-banner',
+    cardStyle: 'elevated-modern',
+    buttonStyle: 'sharp-pill',
+    imageRatio: '1/1',
+    spacingDensity: 'compact',
+    backgroundTreatment: 'clean',
+    defaultSectionOrder: [
+      'hero',
+      'promo_banner',
+      'categories',
+      'featured_products',
+      'trending_carousel',
+      'flash_deals',
+      'editorial_story',
+      'testimonials',
+      'recently_viewed',
     ],
   },
 };

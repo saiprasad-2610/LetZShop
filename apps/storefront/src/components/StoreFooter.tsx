@@ -250,6 +250,16 @@ export const StoreFooter: React.FC<StoreFooterProps> = ({ store, themeConfig }) 
                   Shopping Cart
                 </Link>
               </li>
+              <li>
+                <Link href={getQueryPath(`/store/${slug}/privacy`)} className="hover:text-white transition">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link href={getQueryPath(`/store/${slug}/terms`)} className="hover:text-white transition">
+                  Terms of Service
+                </Link>
+              </li>
             </ul>
           </div>
 

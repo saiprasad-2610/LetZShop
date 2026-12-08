@@ -657,6 +657,7 @@ model Plan {
   maxStaff            Int      @default(2) @map("max_staff")
   maxStorageMb        Int      @default(1024) @map("max_storage_mb")
   customDomainAllowed Boolean  @default(false) @map("custom_domain_allowed")
+  bulkImportAllowed   Boolean  @default(false) @map("bulk_import_allowed")
   isPublic            Boolean  @default(true) @map("is_public")
   gstEnabled          Boolean  @default(false) @map("gst_enabled")
   gstPercent          Float    @default(18.0) @map("gst_percent")
@@ -664,6 +665,7 @@ model Plan {
   badge               String?  @map("badge")
   displayOrder        Int      @default(0) @map("display_order")
   status              String   @default("ACTIVE") @map("status")
+  razorpayPlanId      String?  @map("razorpay_plan_id")
   createdAt           DateTime @default(now()) @map("created_at")
   updatedAt           DateTime @updatedAt @map("updated_at")
 
@@ -694,9 +696,14 @@ model Subscription {
   status             SubscriptionStatus @default(TRIALING)
   currentPeriodStart DateTime           @map("current_period_start")
   currentPeriodEnd   DateTime           @map("current_period_end")
-  cancelAtPeriodEnd  Boolean            @default(false) @map("cancel_at_period_end")
-  trialEndsAt        DateTime?          @map("trial_ends_at")
-  createdAt          DateTime           @default(now()) @map("created_at")
+  cancelAtPeriodEnd      Boolean            @default(false) @map("cancel_at_period_end")
+  trialEndsAt            DateTime?          @map("trial_ends_at")
+  razorpaySubscriptionId String?            @unique @map("razorpay_subscription_id")
+  razorpayCustomerId     String?            @map("razorpay_customer_id")
+  autopayEnabled         Boolean            @default(false) @map("autopay_enabled")
+  mandateStatus          String?            @map("mandate_status") // PENDING_AUTHENTICATION, ACTIVE, HALTED, CANCELLED, COMPLETED
+  nextBillingAt          DateTime?          @map("next_billing_at")
+  createdAt              DateTime           @default(now()) @map("created_at")
   updatedAt          DateTime           @updatedAt @map("updated_at")
 
   tenant   Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)

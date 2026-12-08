@@ -23,16 +23,18 @@ import { ThemeWrapper } from '../../../components/ThemeWrapper';
 import { StoreHeader } from '../../../components/StoreHeader';
 import { StoreFooter } from '../../../components/StoreFooter';
 import { SafeImage } from '../../../components/ui/SafeImage';
-import { formatPaise } from '@simply/ui';
+import { formatPaise, isFlagshipTheme } from '@simply/ui';
 import { normalizeCatalogHeader } from '@simply/types';
 import { getSellerStorePreviewUrl } from '../../../utils/config';
+import { FlagshipProductCard } from '../../../components/storefront/ProductShowcaseBlocks';
+import { ProductQuickViewModal } from '../../../components/storefront/ProductQuickViewModal';
 
 export default function StoreProductsPage() {
   const router = useRouter();
   const { slug, preview, previewSecret, category: categoryQuery } = router.query;
   const { setStoreId, api, addItem } = useCart();
   const toast = useToast();
-  const { t } = useStorefrontI18n();
+  const { t, locale } = useStorefrontI18n();
 
   const [loading, setLoading] = useState(true);
   const [storeData, setStoreData] = useState<any | null>(null);
@@ -41,6 +43,7 @@ export default function StoreProductsPage() {
   const [sortBy, setSortBy] = useState<'featured' | 'price_asc' | 'price_desc' | 'newest'>('featured');
   const [addingId, setAddingId] = useState<string | null>(null);
   const [addedId, setAddedId] = useState<string | null>(null);
+  const [quickViewProduct, setQuickViewProduct] = useState<any | null>(null);
 
   const [catalogPage, setCatalogPage] = useState(1);
   const [catalogPages, setCatalogPages] = useState(1);
@@ -240,7 +243,7 @@ export default function StoreProductsPage() {
         </div>
       )}
 
-      <StoreHeader store={store} themeConfig={themeConfig} />
+      <StoreHeader store={store} themeConfig={themeConfig} categories={categories} products={products} />
 
       <main className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-3 sm:pt-6 pb-32 sm:pb-20 space-y-4 sm:space-y-6">
 
@@ -351,12 +354,29 @@ export default function StoreProductsPage() {
           </div>
         ) : (
           <div className={`store-product-grid grid gap-2.5 sm:gap-6 ${
-            themeCode === 'foundry' ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' :
+            themeCode === 'foundry' || themeCode === 'luxury_boutique' || themeCode === 'organic_natural'
+              ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' :
             themeCode === 'local' ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5' :
-            themeCode === 'atelier' ? 'grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' :
+            themeCode === 'atelier' || themeCode === 'modern_editorial' ? 'grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' :
             'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
           }`}>
             {processedProducts.map((p: any) => {
+              if (isFlagshipTheme(themeCode)) {
+                return (
+                  <FlagshipProductCard
+                    key={p.id}
+                    product={p}
+                    themeCode={themeCode}
+                    storeSlug={String(slug)}
+                    locale={locale}
+                    isAdding={addingId === p.id}
+                    isAdded={addedId === p.id}
+                    getLink={getLink}
+                    onQuickAdd={handleQuickAdd}
+                    onQuickView={setQuickViewProduct}
+                  />
+                );
+              }
               const title = p.name || p.title || 'Product';
               const primaryVariant = p.variants?.[0];
               const pricePaise = p.basePricePaise ?? primaryVariant?.pricePaise ?? p.pricePaise ?? 0;
@@ -785,6 +805,28 @@ export default function StoreProductsPage() {
       </main>
 
       <StoreFooter store={store} themeConfig={themeConfig} />
+      <ProductQuickViewModal
+        product={quickViewProduct}
+        storeSlug={String(slug)}
+        onClose={() => setQuickViewProduct(null)}
+        onAddToCart={async (product, variant, quantity) => {
+          if (!variant?.id || String(variant.id).startsWith('var_')) {
+            router.push(getLink(`/store/${slug}/product/${product.id}`));
+            return;
+          }
+          const primaryImg = product.media?.[0]?.publicUrl || product.media?.[0]?.url || product.images?.[0]?.url;
+          await addItem(variant.id, quantity, {
+            productId: product.id,
+            productName: product.name || product.title || 'Product',
+            variantName: variant.title || variant.name || 'Standard',
+            pricePaise: variant.pricePaise || product.basePricePaise || 0,
+            imageUrl: primaryImg,
+            sku: variant.sku || '',
+          });
+          toast.cartAdded(t('cartToast.added'));
+        }}
+        getLink={getLink}
+      />
     </ThemeWrapper>
   );
 }

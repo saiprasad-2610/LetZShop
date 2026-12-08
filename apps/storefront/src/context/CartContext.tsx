@@ -2,9 +2,10 @@ import { COUPON_KEY, ORDER_NOTES_KEY, guestTokenKey, newGuestToken, persistStore
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { SimplyApiClient, createApiClient } from '@simply/api-contracts';
+import { getApiUrl } from '../utils/config';
 
 export const apiClient = createApiClient(
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'
+  process.env.NEXT_PUBLIC_API_URL || getApiUrl()
 );
 
 export interface CartItemDetails {

@@ -26,7 +26,14 @@ export class CreateAdminPlanDto {
   @IsOptional() @IsInt() @Min(0) @Max(2147483647) maxStaff?: number;
   @IsOptional() @IsInt() @Min(0) @Max(2147483647) maxStorageMb?: number;
   @IsOptional() @IsBoolean() customDomainAllowed?: boolean;
+  @IsOptional() @IsBoolean() bulkImportAllowed?: boolean;
   @IsOptional() @IsBoolean() isPublic?: boolean;
+  @IsOptional() @IsBoolean() gstEnabled?: boolean;
+  @IsOptional() @Min(0) @Max(100) gstPercent?: number;
+  @IsOptional() @IsIn(['ONLINE_INSTANT', 'CONTACT_TEAM']) paymentType?: string;
+  @IsOptional() @IsString() @Length(0, 100) badge?: string;
+  @IsOptional() @IsInt() displayOrder?: number;
+  @IsOptional() @IsIn(['ACTIVE', 'INACTIVE']) status?: string;
   @IsOptional() @IsArray() highlights?: any[];
 }
 export class UpdateAdminPlanDto extends PartialType(CreateAdminPlanDto) {}

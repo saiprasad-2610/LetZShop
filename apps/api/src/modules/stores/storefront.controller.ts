@@ -23,6 +23,7 @@ import { OrdersService } from '../orders/orders.service';
 import { Public } from '../../common/decorators';
 import { GuestCheckoutDto } from '../orders/dto/checkout.dto';
 import { StoreSubscriptionRequiredException } from '../../common/exceptions/domain.exceptions';
+import { sanitizeSubdomain } from '@simply/types';
 
 @ApiTags('Public Storefront API')
 @Public()
@@ -46,7 +47,13 @@ export class StorefrontController {
   private async getScopedCart(slug: string, token: string) {
     const store = await this.prisma.store.findFirst({
       where: {
-        OR: [{ slug }, { subdomain: slug }, { customDomain: slug }, { id: slug }],
+        OR: [
+          { slug },
+          { subdomain: slug },
+          { subdomain: sanitizeSubdomain(slug) },
+          { customDomain: slug },
+          { id: slug },
+        ],
         deletedAt: null,
       },
       select: { id: true },

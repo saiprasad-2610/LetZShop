@@ -4,18 +4,21 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { ShoppingBag, Search, Menu, X, ArrowRight } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { getWordmark } from '@simply/ui';
+import { getWordmark, isFlagshipTheme } from '@simply/ui';
 import { useStorefrontI18n, StorefrontLanguageSelect } from '@simply/i18n';
 import { logWhatsappEnquiry } from '../utils/enquiry';
 import { AnnouncementMarquee } from './AnnouncementMarquee';
 import { MobileCart } from './MobileCart';
+import { MegaNavMenu } from './storefront/MegaNavMenu';
 
 interface StoreHeaderProps {
   store: any;
   themeConfig?: any;
+  categories?: any[];
+  products?: any[];
 }
 
-export const StoreHeader: React.FC<StoreHeaderProps> = ({ store, themeConfig }) => {
+export const StoreHeader: React.FC<StoreHeaderProps> = ({ store, themeConfig, categories = [], products = [] }) => {
   const router = useRouter();
   const { itemCount } = useCart();
   const { t } = useStorefrontI18n();
@@ -66,6 +69,16 @@ export const StoreHeader: React.FC<StoreHeaderProps> = ({ store, themeConfig }) 
         return 'ENTERPRISE HERITAGE & INNOVATION • ISO CERTIFIED • PAN-INDIA & GLOBAL LOGISTICS';
       case 'canvas':
         return 'CINEMATIC FLAGSHIP RELEASE • DIRECT ARCHIVE DISPATCH • 100% VERIFIED AUTHENTIC';
+      case 'modern_editorial':
+        return 'SEASONAL EDIT NOW LIVE • CURATED COLLECTIONS • COMPLIMENTARY INSURED SHIPPING';
+      case 'modern_commerce':
+        return '⚡ FLASH DEALS ACTIVE • EXPRESS PAN-INDIA DISPATCH • 100% AUTHENTIC CATALOG';
+      case 'luxury_boutique':
+        return 'PRIVATE MAISON ARCHIVE • SIGNATURE ARTISANAL EDITIONS • INSURED COURIER';
+      case 'organic_natural':
+        return '🌿 PURE & MINDFULLY CRAFTED • SMALL-BATCH DISPATCH • ZERO COMPROMISE';
+      case 'bold_creative':
+        return 'STUDIO DROP LIVE NOW // LIMITED EDITION RELEASES // EXPRESS DISPATCH';
       default:
         return 'Complimentary pan-India insured shipping on all orders';
     }
@@ -89,6 +102,16 @@ export const StoreHeader: React.FC<StoreHeaderProps> = ({ store, themeConfig }) 
         return 'bg-slate-950 text-sky-300 text-[11px] font-mono tracking-wider border-b border-slate-800';
       case 'canvas':
         return 'bg-black text-amber-300 text-[11px] font-medium tracking-widest uppercase border-b border-amber-900/40';
+      case 'modern_editorial':
+        return 'bg-[#141414] text-[#F7F5F2] text-[10px] tracking-[0.22em] uppercase font-medium border-b border-stone-800';
+      case 'modern_commerce':
+        return 'bg-slate-950 text-sky-300 text-[11px] font-semibold tracking-wide border-b border-slate-800';
+      case 'luxury_boutique':
+        return 'bg-[#1C1815] text-[#E6CFA3] text-[10px] tracking-[0.25em] uppercase font-serif border-b border-amber-900/30';
+      case 'organic_natural':
+        return 'bg-[#1B4332] text-[#EDF5EB] text-[11px] font-medium tracking-wide border-b border-emerald-900';
+      case 'bold_creative':
+        return 'bg-[#FF4D00] text-black text-[11px] font-black uppercase tracking-widest border-b-2 border-black';
       default:
         return 'bg-slate-900 text-slate-100 text-xs border-b border-slate-800';
     }
@@ -164,7 +187,12 @@ export const StoreHeader: React.FC<StoreHeaderProps> = ({ store, themeConfig }) 
            themeCode === 'foundry' ? 'Direct OEM Supply' :
            themeCode === 'habitat' ? 'Sanctuary Living' :
            themeCode === 'horizon' ? 'Enterprise & Heritage' :
-           themeCode === 'canvas' ? 'Cinematic Flagship' : 'Official Store'}
+           themeCode === 'canvas' ? 'Cinematic Flagship' :
+           themeCode === 'modern_editorial' ? 'Editorial Edit' :
+           themeCode === 'modern_commerce' ? 'Express Catalog' :
+           themeCode === 'luxury_boutique' ? 'Luxury Boutique' :
+           themeCode === 'organic_natural' ? 'Botanical & Pure' :
+           themeCode === 'bold_creative' ? 'Creative Studio' : 'Official Store'}
         </span>
       </div>
     </Link>
@@ -172,16 +200,29 @@ export const StoreHeader: React.FC<StoreHeaderProps> = ({ store, themeConfig }) 
 
   const renderNavLinks = (extraClass = '') => (
     <nav className={`items-center gap-6 text-sm font-medium ${
-      themeCode === 'atelier' ? 'uppercase text-xs tracking-widest text-[var(--store-text-secondary)]' :
+      themeCode === 'atelier' || themeCode === 'modern_editorial' || themeCode === 'luxury_boutique'
+        ? 'uppercase text-xs tracking-widest text-[var(--store-text-secondary)]' :
       themeCode === 'foundry' ? 'font-mono text-xs uppercase tracking-wider text-[var(--store-text-primary)]' :
-      themeCode === 'pulse' ? 'font-bold uppercase text-xs tracking-wider text-[var(--store-text-primary)]' : 'text-[var(--store-text-secondary)]'
+      themeCode === 'pulse' || themeCode === 'bold_creative'
+        ? 'font-black uppercase text-xs tracking-wider text-[var(--store-text-primary)]' : 'text-[var(--store-text-secondary)]'
     } ${extraClass}`}>
       <Link href={getQueryPath(getPublicStoreUrl(String(slug)))} className="hover:text-[var(--store-text-primary)] transition">
         {t('storefront.home')}
       </Link>
-      <Link href={getQueryPath(`/store/${slug}/products`)} className="hover:text-[var(--store-text-primary)] transition">
-        {t('storefront.products')}
-      </Link>
+      {isFlagshipTheme(themeCode) && categories.length > 0 ? (
+        <MegaNavMenu
+          storeSlug={String(slug)}
+          storeName={store.name || 'Store'}
+          categories={categories}
+          products={products}
+          getLink={getQueryPath}
+          label={t('storefront.products')}
+        />
+      ) : (
+        <Link href={getQueryPath(`/store/${slug}/products`)} className="hover:text-[var(--store-text-primary)] transition">
+          {t('storefront.products')}
+        </Link>
+      )}
       <Link href={getQueryPath(`/store/${slug}/about`)} className="hover:text-[var(--store-text-primary)] transition">
         {t('storefront.aboutUs')}
       </Link>

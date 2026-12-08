@@ -39,8 +39,10 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: [
-        path.resolve(process.cwd(), '../../.env'),
         path.resolve(process.cwd(), '.env'),
+        path.resolve(process.cwd(), '../.env'),
+        path.resolve(process.cwd(), '../../.env'),
+        path.resolve(__dirname, '../../.env'),
         path.resolve(__dirname, '../../../.env'),
         path.resolve(__dirname, '../../../../.env'),
         '.env',

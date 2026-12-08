@@ -10,9 +10,27 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 const rootEnvPath = path.resolve(rootDir, '.env');
-if (fs.existsSync(rootEnvPath) && typeof process.loadEnvFile === 'function') {
+if (fs.existsSync(rootEnvPath)) {
+  if (typeof process.loadEnvFile === 'function') {
+    try {
+      process.loadEnvFile(rootEnvPath);
+    } catch {}
+  }
   try {
-    process.loadEnvFile(rootEnvPath);
+    const envContent = fs.readFileSync(rootEnvPath, 'utf8');
+    for (const rawLine of envContent.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#') || !line.includes('=')) continue;
+      const eqIdx = line.indexOf('=');
+      const key = line.slice(0, eqIdx).trim();
+      let val = line.slice(eqIdx + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      if (!process.env[key]) {
+        process.env[key] = val;
+      }
+    }
   } catch {}
 }
 const PID_FILE = path.resolve(rootDir, '.simply-dev-processes.json');

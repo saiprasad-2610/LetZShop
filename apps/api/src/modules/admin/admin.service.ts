@@ -44,7 +44,7 @@ export class AdminService {
     private readonly mailService: MailService,
     private readonly whatsAppService: WhatsAppService,
     private readonly verificationService: VerificationService,
-  ) {}
+  ) { }
 
   public getOverview(range?: string, from?: string, to?: string) {
     return this.data.overview(range, from, to);
@@ -155,7 +155,7 @@ export class AdminService {
     const [reports] = await this.prisma.$queryRaw<
       Array<{ count: number }>
     >`SELECT count(DISTINCT r.review_id)::int AS count FROM review_reports r JOIN product_reviews v ON v.id=r.review_id JOIN stores s ON s.id=v.store_id WHERE s.tenant_id=${tenantId}`;
-    
+
     // Fetch recent 5 orders for merchant
     const recentOrders = await this.prisma.order.findMany({
       where: { store: { tenantId } },
@@ -199,9 +199,9 @@ export class AdminService {
     const actorIds = [...new Set(commLogs.map((l) => l.actorId).filter(Boolean))] as string[];
     const actors = actorIds.length
       ? await this.prisma.user.findMany({
-          where: { id: { in: actorIds } },
-          select: { id: true, fullName: true, email: true },
-        })
+        where: { id: { in: actorIds } },
+        select: { id: true, fullName: true, email: true },
+      })
       : [];
     const actorMap = new Map(actors.map((a) => [a.id, a.fullName || a.email || 'Admin']));
 
@@ -556,9 +556,9 @@ export class AdminService {
     const actorIds = [...new Set(logs.map((l) => l.actorId).filter(Boolean))] as string[];
     const actors = actorIds.length
       ? await this.prisma.user.findMany({
-          where: { id: { in: actorIds } },
-          select: { id: true, fullName: true, email: true },
-        })
+        where: { id: { in: actorIds } },
+        select: { id: true, fullName: true, email: true },
+      })
       : [];
     const actorMap = new Map(actors.map((a) => [a.id, a.fullName || a.email || 'Admin']));
 
@@ -662,9 +662,9 @@ export class AdminService {
     const allActorIds = [...new Set([...reviewLogs, ...statusLogs].map((l) => l.actorId).filter(Boolean))] as string[];
     const actors = allActorIds.length
       ? await this.prisma.user.findMany({
-          where: { id: { in: allActorIds } },
-          select: { id: true, fullName: true, email: true },
-        })
+        where: { id: { in: allActorIds } },
+        select: { id: true, fullName: true, email: true },
+      })
       : [];
     const actorMap = new Map(actors.map((a) => [a.id, a.fullName || a.email || 'Admin']));
 
@@ -819,13 +819,13 @@ export class AdminService {
     actorId: string,
     dto:
       | {
-          reason: string;
-          internalNote?: string;
-          merchantMessage?: string;
-          notifyEmail?: boolean;
-          notifyWhatsApp?: boolean;
-          storeId?: string;
-        }
+        reason: string;
+        internalNote?: string;
+        merchantMessage?: string;
+        notifyEmail?: boolean;
+        notifyWhatsApp?: boolean;
+        storeId?: string;
+      }
       | string,
   ) {
     const reasonText = typeof dto === 'string' ? dto : dto.reason || 'Administrative suspension';
@@ -970,12 +970,12 @@ export class AdminService {
     actorId: string,
     dto?:
       | {
-          reason?: string;
-          merchantMessage?: string;
-          notifyEmail?: boolean;
-          notifyWhatsApp?: boolean;
-          storeId?: string;
-        }
+        reason?: string;
+        merchantMessage?: string;
+        notifyEmail?: boolean;
+        notifyWhatsApp?: boolean;
+        storeId?: string;
+      }
       | string,
   ) {
     const reasonText =
@@ -1204,10 +1204,10 @@ export class AdminService {
     const noticeText =
       merchantMessage ||
       `Hello ${result.tenant.name},\n\n` +
-        `Your LetzShop merchant account has been archived. All your past transaction records, orders, and financial history have been preserved.\n\n` +
-        `Reason:\n${reasonText}\n\n` +
-        `Please reach out to LetzShop Support for any questions.\n\n` +
-        `— LetzShop Support`;
+      `Your LetzShop merchant account has been archived. All your past transaction records, orders, and financial history have been preserved.\n\n` +
+      `Reason:\n${reasonText}\n\n` +
+      `Please reach out to LetzShop Support for any questions.\n\n` +
+      `— LetzShop Support`;
 
     if (notifyEmail && result.owner?.email) {
       try {
@@ -1988,29 +1988,29 @@ export class AdminService {
         ? actor.isSuperAdmin
           ? 'Super Admin'
           : actor.role === 'PLATFORM_ADMIN'
-          ? 'Sub Admin'
-          : 'Seller'
+            ? 'Sub Admin'
+            : 'Seller'
         : row.actorType === 'ADMIN'
-        ? 'Platform Admin'
-        : row.actorType || 'System';
+          ? 'Platform Admin'
+          : row.actorType || 'System';
 
       const inferredModule =
         meta.module ||
         (row.action.startsWith('ADMIN_') || row.action.startsWith('SUB_ADMIN_')
           ? 'Sub Admins'
           : row.action.includes('SETTING')
-          ? 'Settings'
-          : row.action.includes('MERCHANT') || row.action.includes('TENANT')
-          ? 'Merchants'
-          : row.action.includes('REVIEW')
-          ? 'Reviews'
-          : row.action.includes('SUBSCRIPTION')
-          ? 'Subscriptions'
-          : row.action.includes('PAYMENT') || row.action.includes('INVOICE')
-          ? 'Payments'
-          : row.action.includes('VERIFICATION')
-          ? 'Business Verification'
-          : row.entityType || 'System');
+            ? 'Settings'
+            : row.action.includes('MERCHANT') || row.action.includes('TENANT')
+              ? 'Merchants'
+              : row.action.includes('REVIEW')
+                ? 'Reviews'
+                : row.action.includes('SUBSCRIPTION')
+                  ? 'Subscriptions'
+                  : row.action.includes('PAYMENT') || row.action.includes('INVOICE')
+                    ? 'Payments'
+                    : row.action.includes('VERIFICATION')
+                      ? 'Business Verification'
+                      : row.entityType || 'System');
 
       const inferredResult = meta.result || (row.action.includes('FAILED') ? 'FAILED' : 'SUCCESS');
 
@@ -2088,8 +2088,8 @@ export class AdminService {
       ? actor.isSuperAdmin
         ? 'Super Admin'
         : actor.role === 'PLATFORM_ADMIN'
-        ? 'Sub Admin'
-        : 'Seller'
+          ? 'Sub Admin'
+          : 'Seller'
       : row.actorType || 'System';
 
     return {
@@ -2131,10 +2131,10 @@ export class AdminService {
       dbStatus = 'ERROR';
     }
 
-    const isRazorpayConfigured = Boolean(
-      process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET,
-    );
-    const razorpayEnv = process.env.RAZORPAY_KEY_ID?.startsWith('rzp_live') ? 'LIVE' : 'TEST';
+    const razorpayKey = process.env.RAZORPAY_PLATFORM_KEY_ID || process.env.RAZORPAY_KEY_ID;
+    const razorpaySecret = process.env.RAZORPAY_PLATFORM_KEY_SECRET || process.env.RAZORPAY_KEY_SECRET;
+    const isRazorpayConfigured = Boolean(razorpayKey && razorpaySecret);
+    const razorpayEnv = razorpayKey?.startsWith('rzp_live') ? 'LIVE' : 'TEST';
     const isSmtpConfigured = this.mailService.isConfigured();
     const isShiprocketConfigured = Boolean(
       process.env.SHIPROCKET_EMAIL && process.env.SHIPROCKET_PASSWORD,
@@ -2412,49 +2412,49 @@ export class AdminService {
       isOnlyInvites
         ? Promise.resolve([])
         : this.prisma.user.findMany({
-            where: userWhere,
-            skip,
-            take: pageSize,
-            orderBy,
-            select: {
-              id: true,
-              fullName: true,
-              email: true,
-              phone: true,
-              role: true,
-              isActive: true,
-              isSuperAdmin: true,
-              adminPermissions: true,
-              mustChangePassword: true,
-              isDeactivated: true,
-              activatedAt: true,
-              lastLoginAt: true,
-              createdAt: true,
-              updatedAt: true,
-              sessions: {
-                where: { isRevoked: false },
-                orderBy: { createdAt: 'desc' },
-                take: 1,
-                select: { createdAt: true },
-              },
+          where: userWhere,
+          skip,
+          take: pageSize,
+          orderBy,
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            phone: true,
+            role: true,
+            isActive: true,
+            isSuperAdmin: true,
+            adminPermissions: true,
+            mustChangePassword: true,
+            isDeactivated: true,
+            activatedAt: true,
+            lastLoginAt: true,
+            createdAt: true,
+            updatedAt: true,
+            sessions: {
+              where: { isRevoked: false },
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+              select: { createdAt: true },
             },
-          }),
+          },
+        }),
       includeInvites
         ? this.prisma.adminInvite.findMany({
-            where: {
-              acceptedAt: null,
-              ...(query.search?.trim()
-                ? {
-                    OR: [
-                      { fullName: { contains: query.search.trim(), mode: 'insensitive' } },
-                      { email: { contains: query.search.trim(), mode: 'insensitive' } },
-                      { phone: { contains: query.search.trim(), mode: 'insensitive' } },
-                    ],
-                  }
-                : {}),
-            },
-            orderBy: { createdAt: 'desc' },
-          })
+          where: {
+            acceptedAt: null,
+            ...(query.search?.trim()
+              ? {
+                OR: [
+                  { fullName: { contains: query.search.trim(), mode: 'insensitive' } },
+                  { email: { contains: query.search.trim(), mode: 'insensitive' } },
+                  { phone: { contains: query.search.trim(), mode: 'insensitive' } },
+                ],
+              }
+              : {}),
+          },
+          orderBy: { createdAt: 'desc' },
+        })
         : Promise.resolve([]),
     ]);
 
@@ -3488,6 +3488,7 @@ export class AdminService {
       maxStaff?: number;
       maxStorageMb?: number;
       customDomainAllowed?: boolean;
+      bulkImportAllowed?: boolean;
       isPublic?: boolean;
       gstEnabled?: boolean;
       gstPercent?: number;
@@ -3510,8 +3511,8 @@ export class AdminService {
           .trim()
           .toUpperCase()
           .replace(/[^A-Z0-9]+/g, '_') +
-          '_' +
-          (data.billingCycle || 'MONTHLY')
+        '_' +
+        (data.billingCycle || 'MONTHLY')
       ).toUpperCase();
 
       const existing = await tx.plan.findUnique({ where: { code: baseCode } });
@@ -3532,6 +3533,7 @@ export class AdminService {
           maxStaff: Number(data.maxStaff ?? 5),
           maxStorageMb: Number(data.maxStorageMb ?? 2048),
           customDomainAllowed: Boolean(data.customDomainAllowed),
+          bulkImportAllowed: Boolean(data.bulkImportAllowed),
           isPublic: data.isPublic !== undefined ? Boolean(data.isPublic) : true,
           gstEnabled: Boolean(data.gstEnabled),
           gstPercent: typeof data.gstPercent === 'number' ? data.gstPercent : 18.0,
@@ -3586,6 +3588,7 @@ export class AdminService {
       maxStaff?: number;
       maxStorageMb?: number;
       customDomainAllowed?: boolean;
+      bulkImportAllowed?: boolean;
       isPublic?: boolean;
       gstEnabled?: boolean;
       gstPercent?: number;
@@ -3601,9 +3604,16 @@ export class AdminService {
       const existing = await tx.plan.findUnique({ where: { id } });
       if (!existing) throw new NotFoundException('Plan not found.');
 
+      const pricingOrCycleChanged =
+        (data.pricePaise !== undefined && Number(data.pricePaise) !== existing.pricePaise) ||
+        (data.billingCycle !== undefined && data.billingCycle !== existing.billingCycle) ||
+        (data.gstEnabled !== undefined && Boolean(data.gstEnabled) !== existing.gstEnabled) ||
+        (data.gstPercent !== undefined && Number(data.gstPercent) !== existing.gstPercent);
+
       const updated = await tx.plan.update({
         where: { id },
         data: {
+          ...(pricingOrCycleChanged ? { razorpayPlanId: null } : {}),
           ...(data.name ? { name: data.name.trim() } : {}),
           ...(data.description !== undefined
             ? { description: data.description?.trim() || null }
@@ -3623,6 +3633,9 @@ export class AdminService {
             : {}),
           ...(data.customDomainAllowed !== undefined
             ? { customDomainAllowed: Boolean(data.customDomainAllowed) }
+            : {}),
+          ...(data.bulkImportAllowed !== undefined
+            ? { bulkImportAllowed: Boolean(data.bulkImportAllowed) }
             : {}),
           ...(data.isPublic !== undefined
             ? { isPublic: Boolean(data.isPublic) }

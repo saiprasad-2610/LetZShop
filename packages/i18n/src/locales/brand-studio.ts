@@ -112,6 +112,26 @@ export const brandStudioEn = {
     "canvas": {
       "tagline": "Full-Bleed Cinematic Showcase",
       "bestFor": "Flagship lifestyle apparel, gourmet provisions, artisan goods, cinematic visual brands"
+    },
+    "modern_editorial": {
+      "tagline": "Magazine Lookbook & Asymmetric Editorial",
+      "bestFor": "Fashion, clothing, lifestyle accessories, eyewear, curated retail"
+    },
+    "modern_commerce": {
+      "tagline": "High-Conversion Dynamic Shopping Engine",
+      "bestFor": "Electronics, gadgets, smart accessories, books, general multi-category stores"
+    },
+    "luxury_boutique": {
+      "tagline": "Quiet-Luxury Maison & Staggered Gallery",
+      "bestFor": "Fine jewellery, designer apparel, luxury fragrances, watches, home decor"
+    },
+    "organic_natural": {
+      "tagline": "Soft Earth Geometry & Botanical Storytelling",
+      "bestFor": "Organic groceries, food & beverages, skincare, wellness, eco goods"
+    },
+    "bold_creative": {
+      "tagline": "Vibrant Asymmetric Street & Creative Studio",
+      "bestFor": "Streetwear, sportswear, sneakers, youth brands, creative fitness stores"
     }
   },
   "compact": "Compact",
@@ -491,6 +511,26 @@ export const brandStudioMr = {
     "canvas": {
       "tagline": "संपूर्ण स्क्रीनवरील चित्रपटासारखे प्रदर्शन",
       "bestFor": "प्रमुख फॅशन संग्रह, खास खाद्यपदार्थ, हस्तनिर्मित वस्तू, दृश्यप्रधान ब्रँड"
+    },
+    "modern_editorial": {
+      "tagline": "मॅगझिन लूकबुक आणि आधुनिक एडिटोरियल",
+      "bestFor": "फॅशन, कपडे, लाइफस्टाइल वस्तू आणि क्युरेटेड रिटेल"
+    },
+    "modern_commerce": {
+      "tagline": "जलद विक्री आणि फ्लॅश डील्स स्टोअरफ्रंट",
+      "bestFor": "इलेक्ट्रॉनिक्स, गॅझेट्स, पुस्तके आणि मल्टी-कॅटेगरी दुकाने"
+    },
+    "luxury_boutique": {
+      "tagline": "भव्य बुटीक आणि स्टॅगर्ड गॅलरी",
+      "bestFor": "दागिने, डिझायनर कपडे, परफ्यूम्स, घड्याळे आणि प्रीमियम सजावट"
+    },
+    "organic_natural": {
+      "tagline": "निसर्गप्रेमी रचना आणि घटक कथा",
+      "bestFor": "सेंद्रिय किराणा, खाद्यपदार्थ, स्किनकेअर, वेलनेस आणि नैसर्गिक उत्पादने"
+    },
+    "bold_creative": {
+      "tagline": "आकर्षक स्ट्रीटवेअर आणि क्रिएटिव्ह स्टुडिओ",
+      "bestFor": "स्ट्रीटवेअर, स्पोर्ट्सवेअर, स्नीकर्स आणि युवा ब्रँड्स"
     }
   },
   "compact": "लहान",
@@ -870,6 +910,26 @@ export const brandStudioHi = {
     "canvas": {
       "tagline": "पूरी स्क्रीन पर सिनेमाई प्रदर्शन",
       "bestFor": "प्रमुख फैशन संग्रह, विशेष खाद्य पदार्थ, हस्तनिर्मित वस्तुएँ, दृश्य प्रधान ब्रांड"
+    },
+    "modern_editorial": {
+      "tagline": "मैगज़ीन लुकबुक और आधुनिक एडिटोरियल",
+      "bestFor": "फैशन, कपड़े, लाइफस्टाइल एक्सेसरीज़ और क्यूरेटेड रिटेल"
+    },
+    "modern_commerce": {
+      "tagline": "तेज़ बिक्री और फ्लैश डील्स स्टोरफ्रंट",
+      "bestFor": "इलेक्ट्रॉनिक्स, गैजेट्स, किताबें और मल्टी-कैटेगरी स्टोर्स"
+    },
+    "luxury_boutique": {
+      "tagline": "लक्ज़री बुटीक और कलात्मक गैलरी",
+      "bestFor": "आभूषण, डिज़ाइनर परिधान, परफ्यूम, घड़ियाँ और होम डेकोर"
+    },
+    "organic_natural": {
+      "tagline": "प्राकृतिक डिज़ाइन और ब्रांड स्टोरीटेलिंग",
+      "bestFor": "ऑर्गेनिक किराना, खाद्य एवं पेय, स्किनकेयर, वेलनेस उत्पाद"
+    },
+    "bold_creative": {
+      "tagline": "आकर्षक स्ट्रीटवियर और क्रिएटिव स्टूडियो",
+      "bestFor": "स्ट्रीटवियर, स्पोर्ट्सवियर, स्नीकर्स और क्रिएटिव ब्रांड्स"
     }
   },
   "compact": "संक्षिप्त",

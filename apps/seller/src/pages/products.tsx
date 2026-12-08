@@ -25,10 +25,14 @@ import {
   Info,
   CheckCircle2,
   AlertCircle,
+  FileSpreadsheet,
+  Lock,
+  Sparkles,
 } from 'lucide-react';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { ProductEditorDrawer } from '../components/ProductEditorDrawer';
+import { BulkProductImportModal } from '../components/BulkProductImportModal';
 import { TableSkeleton } from '../components/ui/Skeletons';
 import { EmptyState } from '../components/ui/EmptyState';
 import { SafeImage } from '../components/ui/SafeImage';
@@ -52,6 +56,9 @@ export default function ProductsPage() {
   const [stockFilter, setStockFilter] = useState<'ALL' | 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK'>('ALL');
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [bulkImportOpen, setBulkImportOpen] = useState(false);
+  const [subscription, setSubscription] = useState<any | null>(null);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
   // Categories Tab State
   const [categories, setCategories] = useState<any[]>([]);
@@ -94,6 +101,16 @@ export default function ProductsPage() {
     setEditingProductId(null); setEditorOpen(true);
   };
 
+  const openBulkImport = () => {
+    // Check if merchant has an active subscription with bulkImportAllowed
+    const isAllowed = Boolean(subscription?.plan?.bulkImportAllowed);
+    if (!isAllowed) {
+      setShowUpgradeModal(true);
+      return;
+    }
+    setBulkImportOpen(true);
+  };
+
   const loadData = async (searchOverride?: string, categoryOverride?: string) => {
     const revision = ++loadRevision.current;
     setLoading(true);
@@ -101,16 +118,18 @@ export default function ProductsPage() {
       if (activeTab === 'products') {
         const activeSearch = searchOverride !== undefined ? searchOverride : searchQuery;
         const activeCategory = categoryOverride !== undefined ? categoryOverride : categoryFilter;
-        const [prodRes, catRes] = await Promise.all([
+        const [prodRes, catRes, subRes] = await Promise.all([
           api.catalog.getProducts({
             search: activeSearch.trim() || undefined,
             categoryId: activeCategory || undefined,
           }),
           api.catalog.getCategories(),
+          api.subscriptions.getCurrent().catch(() => null),
         ]);
         if (revision !== loadRevision.current) return;
         setProducts(prodRes?.items || prodRes || []);
         setCategories(catRes || []);
+        setSubscription(subRes);
       } else if (activeTab === 'categories') {
         const catRes = await api.catalog.getCategories();
         setCategories(catRes || []);
@@ -303,6 +322,27 @@ export default function ProductsPage() {
             >
               <RefreshCw className={`w-3.5 h-3.5 text-[var(--merchant-text-muted)] ${loading ? 'animate-spin text-[var(--merchant-primary)]' : ''}`} />
               <span>{loading ? t('common.updating') : t('common.refresh')}</span>
+            </button>
+            <button
+              onClick={openBulkImport}
+              className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold shadow-xs transition cursor-pointer border ${
+                subscription?.plan?.bulkImportAllowed
+                  ? 'bg-[var(--merchant-surface)] hover:bg-[var(--merchant-surface-muted)] text-[var(--merchant-text)] border-[var(--merchant-border)]'
+                  : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
+              }`}
+              title={
+                subscription?.plan?.bulkImportAllowed
+                  ? 'Bulk Import Products via Excel or CSV'
+                  : 'Bulk Import requires a supported subscription plan'
+              }
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+              <span>Bulk Import</span>
+              {!subscription?.plan?.bulkImportAllowed && (
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-200 text-amber-800 flex items-center gap-0.5">
+                  <Lock className="w-2.5 h-2.5" /> PRO
+                </span>
+              )}
             </button>
             <button
               onClick={() => {
@@ -1316,6 +1356,71 @@ export default function ProductsPage() {
         onClose={() => setEditorOpen(false)}
         onSaved={() => { setActiveTab('products'); setSearchQuery(''); setCategoryFilter(''); setStockFilter('ALL'); loadData('', ''); notify('success', t('products.savedSuccess')); }}
       />}
+
+      {/* Bulk Import Modal */}
+      {bulkImportOpen && (
+        <BulkProductImportModal
+          isOpen={bulkImportOpen}
+          onClose={() => setBulkImportOpen(false)}
+          onSuccess={() => {
+            loadData();
+            notify('success', 'Bulk product import completed successfully!');
+          }}
+          api={api}
+          categories={categories}
+        />
+      )}
+
+      {/* Plan Feature Upgrade Modal */}
+      {showUpgradeModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 text-center space-y-4">
+            <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-100 flex items-center justify-center text-amber-700 shadow-inner">
+              <Sparkles className="w-7 h-7" />
+            </div>
+            <div className="space-y-1.5">
+              <h3 className="text-lg font-bold text-gray-900">
+                Bulk Product Import Feature Locked
+              </h3>
+              <p className="text-xs text-gray-500 leading-relaxed">
+                Bulk importing products via Excel / CSV is reserved for plans that have the{' '}
+                <strong className="text-gray-900">Bulk Product Feature</strong> enabled.
+              </p>
+            </div>
+
+            <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-left text-xs space-y-1">
+              <div className="flex items-center justify-between text-amber-900 font-semibold">
+                <span>Current Plan:</span>
+                <span className="uppercase">{subscription?.plan?.name || 'Unsubscribed / Free'}</span>
+              </div>
+              <p className="text-amber-700 text-[11px]">
+                Upgrade your subscription to unlock bulk Excel/CSV product additions, variant batch updates, and category auto-generation.
+              </p>
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowUpgradeModal(false)}
+                className="flex-1 px-4 py-2 text-xs font-semibold rounded-xl border border-gray-300 text-gray-700 hover:bg-gray-100 transition cursor-pointer"
+              >
+                Maybe Later
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowUpgradeModal(false);
+                  router.push('/subscription');
+                }}
+                className="flex-1 px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20 transition cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <span>Upgrade Plan</span>
+                <Sparkles className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </Layout>
   );
 }

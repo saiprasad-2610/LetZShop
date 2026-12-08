@@ -4,6 +4,7 @@ const apiUrl = rawApiUrl.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
 
 const nextConfig = {
   reactStrictMode: true,
+  experimental: { cpus: 1 },
   transpilePackages: ['@simply/ui', '@simply/api-contracts', '@simply/types', '@simply/config'],
   images: {
     unoptimized: true,

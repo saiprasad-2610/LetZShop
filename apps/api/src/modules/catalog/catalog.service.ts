@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { visibleCategoryCount } from './category-counts';
-import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaClient, ProductStatus, VariantStatus, ProductMode } from '@prisma/client';
 import { CreateProductDto, ProductMediaItemDto } from './dto/catalog.dto';
+import { BulkImportRequestDto, BulkImportResponse, BulkImportItemResult } from './dto/bulk-import.dto';
 import { TenantContext } from '@simply/types';
 import {
   normalizeSlug,
@@ -14,7 +15,7 @@ import {
 
 @Injectable()
 export class CatalogService {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: PrismaClient) { }
 
   private extractMediaInputs(dto: Partial<CreateProductDto>): Array<{
     mediaAssetId: string;
@@ -608,15 +609,31 @@ export class CatalogService {
     const product = await this.getProductById(tenant, productId);
 
     return this.prisma.$transaction(async (tx) => {
+      const archiveSuffix = `__deleted_${Date.now().toString(36)}_${randomUUID().slice(0, 4)}`;
       const deleted = await tx.product.update({
         where: { id: product.id },
-        data: { deletedAt: new Date(), status: ProductStatus.ARCHIVED },
+        data: {
+          deletedAt: new Date(),
+          status: ProductStatus.ARCHIVED,
+          slug: `${product.slug}${archiveSuffix}`,
+        },
       });
 
-      await tx.productVariant.updateMany({
-        where: { productId: product.id },
-        data: { deletedAt: new Date(), status: VariantStatus.DISCONTINUED },
+      const variants = await tx.productVariant.findMany({
+        where: { productId: product.id, deletedAt: null },
+        select: { id: true, sku: true },
       });
+
+      for (const v of variants) {
+        await tx.productVariant.update({
+          where: { id: v.id },
+          data: {
+            deletedAt: new Date(),
+            status: VariantStatus.DISCONTINUED,
+            sku: `${v.sku}${archiveSuffix}`,
+          },
+        });
+      }
 
       await tx.inventory.updateMany({
         where: { variant: { productId: product.id } },
@@ -1215,14 +1232,16 @@ export class CatalogService {
       const sub = await tx.subscription.findFirst({ where: { tenantId: tenant.tenantId, status: { in: ['ACTIVE', 'TRIALING'] } }, orderBy: { createdAt: 'desc' }, include: { plan: true } });
       if (sub?.plan.maxProducts && await tx.product.count({ where: { tenantId: tenant.tenantId, deletedAt: null } }) >= sub.plan.maxProducts)
         throw new BadRequestException('Product limit reached. Upgrade your plan before duplicating a product.');
-      const duplicated = await tx.product.create({ data: {
-        tenantId: tenant.tenantId, storeId: tenant.storeId, categoryId: original.categoryId,
-        name: `${original.name} (Copy)`, slug: `${original.slug}-copy-${randomUUID()}`,
-        description: original.description, mode: original.mode, status: ProductStatus.DRAFT,
-        minOrderQuantity: original.minOrderQuantity, leadTimeDays: original.leadTimeDays,
-        brochureUrl: original.brochureUrl, specifications: original.specifications || undefined,
-        enquiryCtaText: original.enquiryCtaText,
-      } });
+      const duplicated = await tx.product.create({
+        data: {
+          tenantId: tenant.tenantId, storeId: tenant.storeId, categoryId: original.categoryId,
+          name: `${original.name} (Copy)`, slug: `${original.slug}-copy-${randomUUID()}`,
+          description: original.description, mode: original.mode, status: ProductStatus.DRAFT,
+          minOrderQuantity: original.minOrderQuantity, leadTimeDays: original.leadTimeDays,
+          brochureUrl: original.brochureUrl, specifications: original.specifications || undefined,
+          enquiryCtaText: original.enquiryCtaText,
+        }
+      });
       const values = new Map<string, string>(), variants = new Map<string, string>();
       for (const option of original.options) {
         const created = await tx.productOption.create({ data: { tenantId: tenant.tenantId, storeId: tenant.storeId, productId: duplicated.id, name: option.name, type: option.type, sortOrder: option.sortOrder } });
@@ -1232,12 +1251,14 @@ export class CatalogService {
         }
       }
       for (const v of original.variants) {
-        const created = await tx.productVariant.create({ data: {
-          tenantId: tenant.tenantId, storeId: tenant.storeId, productId: duplicated.id,
-          sku: `COPY-${randomUUID()}`, barcode: v.barcode, pricePaise: v.pricePaise, compareAtPricePaise: v.compareAtPricePaise,
-          costPricePaise: v.costPricePaise, status: v.status, sortOrder: v.sortOrder,
-          weightGrams: v.weightGrams, lengthCm: v.lengthCm, widthCm: v.widthCm, heightCm: v.heightCm,
-        } });
+        const created = await tx.productVariant.create({
+          data: {
+            tenantId: tenant.tenantId, storeId: tenant.storeId, productId: duplicated.id,
+            sku: `COPY-${randomUUID()}`, barcode: v.barcode, pricePaise: v.pricePaise, compareAtPricePaise: v.compareAtPricePaise,
+            costPricePaise: v.costPricePaise, status: v.status, sortOrder: v.sortOrder,
+            weightGrams: v.weightGrams, lengthCm: v.lengthCm, widthCm: v.widthCm, heightCm: v.heightCm,
+          }
+        });
         variants.set(v.id, created.id);
         for (const link of v.optionValues) {
           const id = values.get(link.optionValueId);
@@ -1246,14 +1267,16 @@ export class CatalogService {
         await tx.inventory.create({ data: { tenantId: tenant.tenantId, storeId: tenant.storeId, variantId: created.id, stockOnHand: v.inventory?.stockOnHand || 0, stockReserved: 0 } });
       }
       for (const m of original.media) {
-        await tx.productMedia.create({ data: {
-          tenantId: tenant.tenantId, storeId: tenant.storeId, productId: duplicated.id,
-          variantId: m.variantId ? variants.get(m.variantId) : null,
-          optionValueId: m.optionValueId ? values.get(m.optionValueId) : null,
-          mediaAssetId: m.mediaAssetId, storageKey: m.storageKey, publicUrl: m.publicUrl,
-          filePath: m.filePath, mimeType: m.mimeType, sizeBytes: m.sizeBytes,
-          width: m.width, height: m.height, altText: m.altText, sortOrder: m.sortOrder,
-        } });
+        await tx.productMedia.create({
+          data: {
+            tenantId: tenant.tenantId, storeId: tenant.storeId, productId: duplicated.id,
+            variantId: m.variantId ? variants.get(m.variantId) : null,
+            optionValueId: m.optionValueId ? values.get(m.optionValueId) : null,
+            mediaAssetId: m.mediaAssetId, storageKey: m.storageKey, publicUrl: m.publicUrl,
+            filePath: m.filePath, mimeType: m.mimeType, sizeBytes: m.sizeBytes,
+            width: m.width, height: m.height, altText: m.altText, sortOrder: m.sortOrder,
+          }
+        });
       }
       for (const attr of original.attributes) await tx.productAttribute.create({ data: { productId: duplicated.id, name: attr.name, value: attr.value, type: attr.type, sortOrder: attr.sortOrder } });
       for (const doc of original.documents) await tx.productDocument.create({ data: { tenantId: tenant.tenantId, storeId: tenant.storeId, productId: duplicated.id, mediaAssetId: doc.mediaAssetId, title: doc.title, docType: doc.docType, fileUrl: doc.fileUrl, fileSizeMb: doc.fileSizeMb, sortOrder: doc.sortOrder } });
@@ -1261,6 +1284,430 @@ export class CatalogService {
       await tx.auditLog.create({ data: { actorId, tenantId: tenant.tenantId, storeId: tenant.storeId, action: 'PRODUCT_DUPLICATED', entityType: 'Product', entityId: duplicated.id, metadata: { originalId: original.id, status: 'DRAFT' } } });
       return duplicated;
     }, { timeout: 15000, maxWait: 10000 });
+  }
+
+  public async bulkImportProducts(
+    tenant: TenantContext,
+    dto: BulkImportRequestDto,
+    actorId?: string
+  ): Promise<BulkImportResponse> {
+    if (!dto.products || !Array.isArray(dto.products) || dto.products.length === 0) {
+      throw new BadRequestException('At least one product row must be provided for bulk import.');
+    }
+
+    if (dto.products.length > 500) {
+      throw new BadRequestException('A maximum of 500 products can be imported in a single bulk batch.');
+    }
+
+    // 1. Subscription & Plan Feature Check
+    const activeSub = await this.prisma.subscription.findFirst({
+      where: { tenantId: tenant.tenantId, status: { in: ['ACTIVE', 'TRIALING'] } },
+      orderBy: { createdAt: 'desc' },
+      include: { plan: true },
+    });
+
+    // Check if bulkImportAllowed is enabled on the current plan
+    if (activeSub?.plan && !(activeSub.plan as any).bulkImportAllowed) {
+      throw new ForbiddenException(
+        `Bulk Product Import is not available on your current plan (${activeSub.plan.name}). Please upgrade to a plan that supports Bulk Product Adding.`
+      );
+    }
+
+    const maxAllowedProducts = activeSub?.plan?.maxProducts ?? 0;
+    let currentProductCount = await this.prisma.product.count({
+      where: { tenantId: tenant.tenantId, deletedAt: null },
+    });
+
+    const results: BulkImportItemResult[] = [];
+    let successful = 0;
+    let failed = 0;
+    let skipped = 0;
+    let planLimitReached = false;
+
+    // Cache categories in memory for this store
+    const existingCategories = await this.prisma.category.findMany({
+      where: { storeId: tenant.storeId, tenantId: tenant.tenantId },
+    });
+    const categoryMap = new Map<string, string>(); // lowercase name -> categoryId
+    for (const cat of existingCategories) {
+      categoryMap.set(cat.name.trim().toLowerCase(), cat.id);
+    }
+
+    for (let i = 0; i < dto.products.length; i++) {
+      const row = dto.products[i];
+      const rowNum = i + 1;
+      const sku = (row.sku?.trim() || '').toUpperCase();
+
+      try {
+        if (!row.name || !isValidProductName(row.name)) {
+          throw new BadRequestException('Product name must contain at least one letter or number.');
+        }
+
+        const normName = normalizeProductName(row.name);
+        const mode = row.mode || ProductMode.SELL_ONLINE;
+        const status = row.status || ProductStatus.PUBLISHED;
+        const pricePaise = row.pricePaise !== undefined && row.pricePaise !== null ? Number(row.pricePaise) : 0;
+        const compareAtPaise = row.compareAtPricePaise !== undefined && row.compareAtPricePaise !== null ? Number(row.compareAtPricePaise) : null;
+        const initialStock = row.stock !== undefined && row.stock !== null ? Math.max(0, Number(row.stock)) : 0;
+
+        // Check active (non-deleted) variant by SKU before enforcing new-product plan quota
+        const existingVariant = sku
+          ? await this.prisma.productVariant.findFirst({
+            where: {
+              storeId: tenant.storeId,
+              sku,
+              deletedAt: null,
+              product: { deletedAt: null },
+            },
+            include: { product: true, inventory: true },
+          })
+          : null;
+
+        if (!existingVariant && maxAllowedProducts > 0 && currentProductCount >= maxAllowedProducts) {
+          planLimitReached = true;
+          results.push({
+            rowNumber: rowNum,
+            name: normName,
+            sku: sku || 'N/A',
+            status: 'SKIPPED',
+            action: 'NONE',
+            error: `Product plan limit reached (${maxAllowedProducts} max products allowed). Upgrade plan to import more.`,
+          });
+          skipped++;
+          continue;
+        }
+
+        // Auto-match or create category if provided
+        let targetCategoryId: string | null = null;
+        if (row.categoryName && row.categoryName.trim()) {
+          const catKey = row.categoryName.trim().toLowerCase();
+          if (categoryMap.has(catKey)) {
+            targetCategoryId = categoryMap.get(catKey)!;
+          } else {
+            // Auto-create category for merchant
+            const catName = row.categoryName.trim();
+            const baseCatSlug = normalizeSlug(catName);
+            let catSlug = baseCatSlug;
+            let counter = 1;
+            while (await this.prisma.category.findFirst({ where: { storeId: tenant.storeId, slug: catSlug } })) {
+              catSlug = `${baseCatSlug}-${counter++}`;
+            }
+            const newCat = await this.prisma.category.create({
+              data: {
+                tenantId: tenant.tenantId,
+                storeId: tenant.storeId,
+                name: catName,
+                slug: catSlug,
+              },
+            });
+            categoryMap.set(catKey, newCat.id);
+            targetCategoryId = newCat.id;
+          }
+        }
+
+        // Parse specifications if string provided (e.g. "Color: Red | Size: L")
+        let specifications: Record<string, any> | undefined = undefined;
+        if (row.specificationsText && row.specificationsText.trim()) {
+          specifications = {};
+          const pairs = row.specificationsText.split('|');
+          for (const pair of pairs) {
+            const [k, v] = pair.split(':');
+            if (k && v) {
+              specifications[k.trim()] = v.trim();
+            }
+          }
+        }
+
+        if (existingVariant) {
+          if (!dto.updateExisting) {
+            results.push({
+              rowNumber: rowNum,
+              name: normName,
+              sku,
+              status: 'SKIPPED',
+              action: 'NONE',
+              error: `SKU "${sku}" already exists in store. Enable "Update existing products" to modify it.`,
+            });
+            skipped++;
+            continue;
+          }
+
+          // Update existing product and variant
+          await this.prisma.$transaction(async (tx) => {
+            await tx.product.update({
+              where: { id: existingVariant.productId },
+              data: {
+                name: normName,
+                description: row.description?.trim() || existingVariant.product.description,
+                categoryId: targetCategoryId ?? existingVariant.product.categoryId,
+                mode,
+                status,
+                minOrderQuantity: row.minOrderQuantity ?? existingVariant.product.minOrderQuantity,
+                leadTimeDays: row.leadTimeDays ?? existingVariant.product.leadTimeDays,
+                ...(specifications ? { specifications } : {}),
+              },
+            });
+
+            await tx.productVariant.update({
+              where: { id: existingVariant.id },
+              data: {
+                pricePaise,
+                compareAtPricePaise: compareAtPaise,
+              },
+            });
+
+            if (row.stock !== undefined) {
+              await tx.inventory.upsert({
+                where: { variantId: existingVariant.id },
+                create: {
+                  tenantId: tenant.tenantId,
+                  storeId: tenant.storeId,
+                  variantId: existingVariant.id,
+                  stockOnHand: initialStock,
+                  stockReserved: 0,
+                },
+                update: {
+                  stockOnHand: initialStock,
+                },
+              });
+            }
+
+            await this.attachBulkProductMedia(
+              tx,
+              tenant,
+              existingVariant.productId,
+              existingVariant.id,
+              normName,
+              row,
+              true
+            );
+          });
+
+          results.push({
+            rowNumber: rowNum,
+            name: normName,
+            sku,
+            status: 'SUCCESS',
+            action: 'UPDATED',
+            productId: existingVariant.productId,
+          });
+          successful++;
+          continue;
+        }
+
+        // Create fresh product + default base variant + inventory + optional media
+        const newProduct = await this.prisma.$transaction(async (tx) => {
+          let baseSlug = normalizeSlug(normName);
+          if (!baseSlug) baseSlug = 'product';
+          let slug = baseSlug;
+          let counter = 0;
+          while (await tx.product.findFirst({ where: { storeId: tenant.storeId, slug } })) {
+            slug = ++counter >= 8 ? `${baseSlug}-${randomUUID().slice(0, 8)}` : `${baseSlug}-${counter}`;
+          }
+
+          const variantSku = sku || `SKU-${randomUUID().slice(0, 8).toUpperCase()}`;
+
+          // Release any legacy soft-deleted variant still holding this SKU so deleted items can be re-imported
+          const staleDeletedVariant = await tx.productVariant.findFirst({
+            where: {
+              storeId: tenant.storeId,
+              sku: variantSku,
+              OR: [{ deletedAt: { not: null } }, { product: { deletedAt: { not: null } } }],
+            },
+          });
+          if (staleDeletedVariant) {
+            await tx.productVariant.update({
+              where: { id: staleDeletedVariant.id },
+              data: { sku: `${variantSku}__deleted_${randomUUID().slice(0, 6)}` },
+            });
+          }
+
+          const product = await tx.product.create({
+            data: {
+              tenantId: tenant.tenantId,
+              storeId: tenant.storeId,
+              categoryId: targetCategoryId,
+              name: normName,
+              slug,
+              description: row.description?.trim() || null,
+              mode,
+              status,
+              minOrderQuantity: row.minOrderQuantity || 1,
+              leadTimeDays: row.leadTimeDays,
+              specifications,
+            },
+          });
+
+          const variant = await tx.productVariant.create({
+            data: {
+              tenantId: tenant.tenantId,
+              storeId: tenant.storeId,
+              productId: product.id,
+              sku: variantSku,
+              pricePaise,
+              compareAtPricePaise: compareAtPaise,
+              status: VariantStatus.ACTIVE,
+              sortOrder: 0,
+            },
+          });
+
+          await tx.inventory.create({
+            data: {
+              tenantId: tenant.tenantId,
+              storeId: tenant.storeId,
+              variantId: variant.id,
+              stockOnHand: initialStock,
+              stockReserved: 0,
+            },
+          });
+
+          await this.attachBulkProductMedia(
+            tx,
+            tenant,
+            product.id,
+            variant.id,
+            normName,
+            row,
+            false
+          );
+
+          return { product, variant };
+        });
+
+        currentProductCount++;
+        results.push({
+          rowNumber: rowNum,
+          name: normName,
+          sku: newProduct.variant.sku,
+          status: 'SUCCESS',
+          action: 'CREATED',
+          productId: newProduct.product.id,
+        });
+        successful++;
+      } catch (err: any) {
+        failed++;
+        results.push({
+          rowNumber: rowNum,
+          name: row.name || 'Unnamed',
+          sku: sku || 'N/A',
+          status: 'FAILED',
+          action: 'NONE',
+          error: err.message || 'Validation or database error',
+        });
+      }
+    }
+
+    // Write audit log
+    await this.prisma.auditLog.create({
+      data: {
+        actorId,
+        tenantId: tenant.tenantId,
+        storeId: tenant.storeId,
+        action: 'PRODUCTS_BULK_IMPORTED',
+        entityType: 'Product',
+        metadata: {
+          totalRows: dto.products.length,
+          successful,
+          failed,
+          skipped,
+        },
+      },
+    });
+
+    return {
+      totalRows: dto.products.length,
+      successful,
+      failed,
+      skipped,
+      planLimitReached,
+      results,
+    };
+  }
+
+  /**
+   * Attaches up to 3 uploaded MediaAssets (preferred) or external HTTP(S) image URLs
+   * to a bulk-imported product, strictly scoped to the current tenant & store.
+   */
+  private async attachBulkProductMedia(
+    tx: any,
+    tenant: TenantContext,
+    productId: string,
+    variantId: string,
+    altText: string,
+    row: { mediaAssetIds?: string[]; imageUrl?: string },
+    replaceExisting: boolean
+  ) {
+    const requestedAssetIds = Array.isArray(row.mediaAssetIds)
+      ? Array.from(new Set(row.mediaAssetIds.map((id) => String(id).trim()).filter(Boolean))).slice(0, 3)
+      : [];
+
+    if (requestedAssetIds.length > 0) {
+      const verifiedAssets: any[] = [];
+      for (const assetId of requestedAssetIds) {
+        const asset = await tx.mediaAsset.findFirst({
+          where: { id: assetId, tenantId: tenant.tenantId, storeId: tenant.storeId },
+        });
+        if (!asset) {
+          throw new BadRequestException('Uploaded product image is unavailable in this store. Please upload it again.');
+        }
+        verifiedAssets.push(asset);
+      }
+
+      if (replaceExisting) {
+        await tx.productMedia.deleteMany({ where: { productId, tenantId: tenant.tenantId, storeId: tenant.storeId } });
+      }
+
+      for (let idx = 0; idx < verifiedAssets.length; idx++) {
+        const asset = verifiedAssets[idx];
+        await tx.productMedia.create({
+          data: {
+            tenantId: tenant.tenantId,
+            storeId: tenant.storeId,
+            productId,
+            variantId,
+            mediaAssetId: asset.id,
+            storageKey: asset.storageKey,
+            publicUrl: asset.publicUrl,
+            filePath: asset.storageKey,
+            mimeType: asset.mimeType,
+            sizeBytes: asset.sizeBytes,
+            altText: asset.altText || altText,
+            sortOrder: idx,
+          },
+        });
+      }
+      return;
+    }
+
+    const externalUrls = (row.imageUrl || '')
+      .split(/[,;\n]/)
+      .map((u) => u.trim())
+      .filter((u) => /^https?:\/\//i.test(u))
+      .slice(0, 3);
+
+    if (externalUrls.length > 0) {
+      if (replaceExisting) {
+        await tx.productMedia.deleteMany({ where: { productId, tenantId: tenant.tenantId, storeId: tenant.storeId } });
+      }
+      for (let idx = 0; idx < externalUrls.length; idx++) {
+        const storageKey = `bulk/${tenant.tenantId}/${productId}/${randomUUID()}`;
+        await tx.productMedia.create({
+          data: {
+            tenantId: tenant.tenantId,
+            storeId: tenant.storeId,
+            productId,
+            variantId,
+            storageKey,
+            publicUrl: externalUrls[idx],
+            filePath: storageKey,
+            mimeType: 'image/jpeg',
+            sizeBytes: 1024,
+            altText,
+            sortOrder: idx,
+          },
+        });
+      }
+    }
   }
 
   public async getCategories(tenant: TenantContext) {

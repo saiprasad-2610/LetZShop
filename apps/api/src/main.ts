@@ -4,14 +4,35 @@ import path from 'node:path';
 // Canonical Environment Bootstrap: Ensure root .env is loaded in development
 const candidateRoots = [
   path.resolve(process.cwd(), '.env'),
+  path.resolve(process.cwd(), '../.env'),
   path.resolve(process.cwd(), '../../.env'),
+  path.resolve(__dirname, '../../.env'),
   path.resolve(__dirname, '../../../.env'),
   path.resolve(__dirname, '../../../../.env'),
 ];
 for (const envPath of candidateRoots) {
-  if (fs.existsSync(envPath) && typeof (process as any).loadEnvFile === 'function') {
+  if (fs.existsSync(envPath)) {
     try {
-      (process as any).loadEnvFile(envPath);
+      if (typeof (process as any).loadEnvFile === 'function') {
+        (process as any).loadEnvFile(envPath);
+      }
+    } catch {}
+    try {
+      // Robust fallback line-by-line parser to guarantee critical variables are in process.env
+      const content = fs.readFileSync(envPath, 'utf8');
+      for (const rawLine of content.split(/\r?\n/)) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith('#') || !line.includes('=')) continue;
+        const eqIdx = line.indexOf('=');
+        const key = line.slice(0, eqIdx).trim();
+        let val = line.slice(eqIdx + 1).trim();
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
+        if (!process.env[key]) {
+          process.env[key] = val;
+        }
+      }
       break;
     } catch {}
   }

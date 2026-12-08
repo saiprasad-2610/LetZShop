@@ -1,3 +1,5 @@
+import { sanitizeSubdomain } from './subdomain.util';
+
 export interface StoreUrlTarget {
   slug: string;
   subdomain?: string | null;
@@ -54,7 +56,7 @@ export function getPublicStoreUrl(
   // 2. Priority 2: Subdomain routing (preferred by default unless explicitly disabled)
   const shouldPreferSubdomain = safeOptions.preferSubdomain !== false;
   if (subdomain && subdomain.trim() && shouldPreferSubdomain) {
-    const cleanSubdomain = subdomain.trim().toLowerCase();
+    const cleanSubdomain = sanitizeSubdomain(subdomain.trim());
     const cleanOrigin = origin.trim().replace(/\/+$/, '');
 
     if (cleanOrigin) {
@@ -63,6 +65,14 @@ export function getPublicStoreUrl(
         const hostname = parsed.hostname.toLowerCase();
         const portStr = parsed.port ? `:${parsed.port}` : '';
         const protocol = parsed.protocol || 'https:';
+
+        // Hosted preview platforms (*.onrender.com, *.vercel.app) cannot resolve multi-level sub-subdomains;
+        // fall back cleanly to path-based routing (/store/<slug>).
+        if (hostname.endsWith('.onrender.com') || hostname.endsWith('.vercel.app')) {
+          const cleanOrigin = origin.replace(/\/+$/, '');
+          const url = `${cleanOrigin}/store/${encodeURIComponent(slug)}${pagePath}`;
+          return appendQueryParameters(url, safeOptions);
+        }
 
         // Local development: http://subdomain.localhost:3000
         if (hostname === 'localhost' || hostname === '127.0.0.1') {

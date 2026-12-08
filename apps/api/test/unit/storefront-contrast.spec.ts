@@ -1,4 +1,4 @@
-import { FOUNDATIONAL_THEMES } from '../../../../packages/ui/src/themes';
+import { FOUNDATIONAL_THEMES, FLAGSHIP_THEME_CODES } from '../../../../packages/ui/src/themes';
 import { storefrontColors, readableColor } from '../../../../packages/ui/src/storefront-colors';
 import { getContrastRatio } from '../../../../packages/ui/src/tokens';
 
@@ -15,5 +15,11 @@ describe('storefront semantic contrast', () => {
     }
   });
   it('preserves readable branding', () => { expect(readableColor('#205090', '#FFFFFF')).toBe('#205090'); });
-  it('covers all twelve active archetypes', () => { expect(Object.keys(FOUNDATIONAL_THEMES)).toHaveLength(12); });
+  it('covers all seventeen active archetypes (12 classic + 5 flagship)', () => {
+    expect(Object.keys(FOUNDATIONAL_THEMES)).toHaveLength(17);
+    for (const code of FLAGSHIP_THEME_CODES) {
+      expect(FOUNDATIONAL_THEMES[code]).toBeDefined();
+      expect(FOUNDATIONAL_THEMES[code].isFlagship).toBe(true);
+    }
+  });
 });

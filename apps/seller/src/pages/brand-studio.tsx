@@ -69,6 +69,8 @@ import {
   getContrastRatio,
   getSuggestedTextColor,
   getWordmark,
+  isFlagshipTheme,
+  HOMEPAGE_SECTION_REGISTRY,
 } from '@simply/ui';
 import { SafeImage } from '../components/ui/SafeImage';
 import { getStorefrontUrl, getStoreCustomerPreviewUrl } from '../utils/config';
@@ -177,6 +179,27 @@ export default function BrandStudioPage() {
   const [homeCtaLink, setHomeCtaLink] = useState('#products');
   const [homeSecondaryCtaText, setHomeSecondaryCtaText] = useState('Our Heritage');
   const [homeSecondaryCtaLink, setHomeSecondaryCtaLink] = useState('#story');
+
+  type HomeSlideConfig = { imageUrl: string; title?: string; subtitle?: string };
+  type HomeSectionConfig = { id: string; sectionType: string; isEnabled: boolean; sortOrder: number };
+
+  const buildDefaultHomeSections = (themeCode: string): HomeSectionConfig[] => {
+    const order =
+      FOUNDATIONAL_THEMES[themeCode]?.defaultSectionOrder ||
+      HOMEPAGE_SECTION_REGISTRY.map((s) => s.id);
+    const validIds = new Set(HOMEPAGE_SECTION_REGISTRY.map((s) => s.id));
+    return order
+      .filter((id) => validIds.has(id))
+      .map((id, idx) => ({ id, sectionType: id, isEnabled: true, sortOrder: idx }));
+  };
+
+  const [heroSlides, setHeroSlides] = useState<HomeSlideConfig[]>([]);
+  const [newSlideUrlInput, setNewSlideUrlInput] = useState('');
+  const [uploadingHeroSlide, setUploadingHeroSlide] = useState(false);
+  const [homeSections, setHomeSections] = useState<HomeSectionConfig[]>(() =>
+    buildDefaultHomeSections('aura')
+  );
+  const heroSlideInputRef = useRef<HTMLInputElement>(null);
 
   // PRODUCTS PAGE Specific Customization
   const [productsPageTitle, setProductsPageTitle] = useState('Our Collection');
@@ -325,6 +348,42 @@ export default function BrandStudioPage() {
           if (h.heroSecondaryCtaText !== undefined) setHomeSecondaryCtaText(h.heroSecondaryCtaText);
           if (h.heroSecondaryCtaLink !== undefined) setHomeSecondaryCtaLink(h.heroSecondaryCtaLink);
           if (h.heroBannerUrl !== undefined) setHeroBannerUrl(h.heroBannerUrl);
+          if (Array.isArray(h.heroSlides)) {
+            setHeroSlides(
+              h.heroSlides
+                .filter((s: any) => s && typeof s.imageUrl === 'string' && s.imageUrl.trim())
+                .slice(0, 4)
+                .map((s: any) => ({
+                  imageUrl: s.imageUrl.trim(),
+                  title: typeof s.title === 'string' ? s.title : undefined,
+                  subtitle: typeof s.subtitle === 'string' ? s.subtitle : undefined,
+                }))
+            );
+          }
+        }
+
+        const resolvedTheme = configRes?.themeCode || configRes?.theme?.code || 'aura';
+        if (Array.isArray(cfg.homeSections) && cfg.homeSections.length > 0) {
+          const defaults = buildDefaultHomeSections(resolvedTheme);
+          const validIds = new Set(HOMEPAGE_SECTION_REGISTRY.map((s) => s.id));
+          const saved = cfg.homeSections
+            .filter((s: any) => s && validIds.has(s.sectionType))
+            .map((s: any, idx: number) => ({
+              id: s.id || s.sectionType,
+              sectionType: s.sectionType,
+              isEnabled: s.isEnabled !== false,
+              sortOrder: typeof s.sortOrder === 'number' ? s.sortOrder : idx,
+            }))
+            .sort((a: HomeSectionConfig, b: HomeSectionConfig) => a.sortOrder - b.sortOrder);
+          const existing = new Set(saved.map((s: HomeSectionConfig) => s.sectionType));
+          defaults.forEach((d) => {
+            if (!existing.has(d.sectionType)) {
+              saved.push({ ...d, sortOrder: saved.length });
+            }
+          });
+          setHomeSections(saved);
+        } else {
+          setHomeSections(buildDefaultHomeSections(resolvedTheme));
         }
 
         // Load custom products page fields
@@ -437,6 +496,7 @@ export default function BrandStudioPage() {
             buttonStyle,
             imageRatio,
             announcementBarStyle,
+            homeSections,
             storeStory: aboutStoryP1,
             physicalStoreAddress,
             physicalStoreTimings,
@@ -468,6 +528,7 @@ export default function BrandStudioPage() {
                 heroSecondaryCtaText: homeSecondaryCtaText,
                 heroSecondaryCtaLink: homeSecondaryCtaLink,
                 heroBannerUrl: heroBannerUrl,
+                heroSlides: heroSlides.filter((s) => s.imageUrl.trim()),
               },
               products: {
                 badgeText: productsBadgeText,
@@ -579,6 +640,8 @@ export default function BrandStudioPage() {
     storeNameSize,
     heroBannerUrl,
     aboutBannerUrl,
+    heroSlides,
+    homeSections,
   ]);
 
   const handleTabSwitch = (tab: 'THEME' | 'HOME' | 'PRODUCTS' | 'ABOUT' | 'FOOTER') => {
@@ -803,6 +866,44 @@ export default function BrandStudioPage() {
     }
   };
 
+  const handleHeroSlideUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    if (heroSlides.length >= 4) {
+      alert('You can configure up to 4 hero slider images.');
+      return;
+    }
+    setUploadingHeroSlide(true);
+    setUploadStepMessage(t('brandStudio.checkingImageResolutionConformingToDefaultLayout1200'));
+    try {
+      const { url } = await processAndUploadImage(files[0], 'hero', (msg) => setUploadStepMessage(msg));
+      const cleanUrl = clampCatalogText(url, brandTextLimit(url, HOME_TEXT_LIMITS.heroBannerUrl, true));
+      setHeroSlides((prev) => [...prev.slice(0, 3), { imageUrl: cleanUrl, title: '', subtitle: '' }]);
+    } catch (err: any) {
+      alert(err.message || t('brandStudio.failedToUploadHeroShowcaseImage'));
+    } finally {
+      setUploadingHeroSlide(false);
+      setUploadStepMessage('');
+      if (heroSlideInputRef.current) heroSlideInputRef.current.value = '';
+    }
+  };
+
+  const toggleHomeSection = (index: number) => {
+    setHomeSections((prev) =>
+      prev.map((sec, idx) => (idx === index ? { ...sec, isEnabled: !sec.isEnabled } : sec))
+    );
+  };
+
+  const moveHomeSection = (index: number, direction: -1 | 1) => {
+    setHomeSections((prev) => {
+      const target = index + direction;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(target, 0, moved);
+      return next.map((sec, idx) => ({ ...sec, sortOrder: idx }));
+    });
+  };
+
   const handleAboutBannerUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setUploadingAboutBanner(true);
@@ -872,6 +973,7 @@ export default function BrandStudioPage() {
           buttonStyle,
           imageRatio,
           announcementBarStyle,
+          homeSections: homeSections.map((s, idx) => ({ ...s, sortOrder: idx })),
           storeStory: aboutStoryP1,
           physicalStoreAddress,
           physicalStoreTimings,
@@ -905,6 +1007,14 @@ export default function BrandStudioPage() {
               heroSecondaryCtaText: homeSecondaryCtaText,
               heroSecondaryCtaLink: homeSecondaryCtaLink,
               heroBannerUrl: heroBannerUrl,
+              heroSlides: heroSlides
+                .filter((s) => s.imageUrl.trim())
+                .slice(0, 4)
+                .map((s) => ({
+                  imageUrl: s.imageUrl.trim(),
+                  title: s.title?.trim() || undefined,
+                  subtitle: s.subtitle?.trim() || undefined,
+                })),
             },
             products: {
               ...loadedConfigRef.current.pages?.products,
@@ -961,6 +1071,129 @@ export default function BrandStudioPage() {
 
   const currentThemeObj = FOUNDATIONAL_THEMES[selectedThemeId] || FOUNDATIONAL_THEMES.atelier;
 
+  const renderThemeLayoutThumbnail = (th: typeof currentThemeObj) => {
+    const bg = th.palette.background || '#FFFFFF';
+    const primary = th.palette.primary || '#111827';
+    const accent = th.palette.accent || '#D97706';
+    const surface = th.palette.surface || '#F8FAFC';
+
+    return (
+      <div
+        className="w-full h-28 rounded-lg border border-black/10 overflow-hidden flex flex-col justify-between p-1.5 shadow-2xs"
+        style={{ backgroundColor: bg }}
+      >
+        {/* Mini Browser Header */}
+        <div className="flex items-center justify-between px-1 pb-1 border-b border-black/10">
+          <div className="flex items-center gap-0.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-rose-400/70" />
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400/70" />
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/70" />
+          </div>
+          <span className="h-1.5 w-10 rounded-full opacity-35" style={{ backgroundColor: primary }} />
+          <span className="h-1.5 w-3 rounded-full" style={{ backgroundColor: accent }} />
+        </div>
+
+        {/* Distinct Flagship Structural Miniatures */}
+        {th.code === 'modern_editorial' ? (
+          <div className="flex-1 flex flex-col gap-1 pt-1">
+            <div className="h-9 rounded-none flex items-end p-1" style={{ backgroundColor: primary }}>
+              <div className="h-2 w-12 bg-white/85" />
+            </div>
+            <div className="grid grid-cols-5 gap-1">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-3 border border-black/15" style={{ backgroundColor: surface }} />
+              ))}
+            </div>
+            <div className="grid grid-cols-4 gap-1 flex-1">
+              <div className="col-span-2 bg-black/15" />
+              <div className="bg-black/10" />
+              <div style={{ backgroundColor: accent, opacity: 0.45 }} />
+            </div>
+          </div>
+        ) : th.code === 'modern_commerce' ? (
+          <div className="flex-1 flex flex-col gap-1 pt-1">
+            <div className="grid grid-cols-12 gap-1 h-9">
+              <div className="col-span-7 rounded-sm p-1 flex flex-col justify-center gap-0.5" style={{ backgroundColor: surface, border: '1px solid rgba(0,0,0,0.08)' }}>
+                <div className="h-1.5 w-10 rounded-full" style={{ backgroundColor: primary }} />
+                <div className="h-1 w-6 rounded-full" style={{ backgroundColor: accent }} />
+              </div>
+              <div className="col-span-5 rounded-sm" style={{ backgroundColor: primary }} />
+            </div>
+            <div className="grid grid-cols-4 gap-1">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="h-3 rounded-full" style={{ backgroundColor: i === 0 ? accent : surface, border: '1px solid rgba(0,0,0,0.08)' }} />
+              ))}
+            </div>
+            <div className="grid grid-cols-4 gap-1 flex-1">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="rounded-sm bg-black/10 border border-black/5" />
+              ))}
+            </div>
+          </div>
+        ) : th.code === 'luxury_boutique' ? (
+          <div className="flex-1 flex flex-col gap-1 pt-1">
+            <div className="h-10 flex items-center justify-center flex-col gap-1" style={{ backgroundColor: primary }}>
+              <div className="h-1.5 w-14 bg-white/85" />
+              <div className="h-1 w-6" style={{ backgroundColor: accent }} />
+            </div>
+            <div className="grid grid-cols-4 gap-1.5 px-1">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="h-5 border p-0.5 flex flex-col justify-between" style={{ backgroundColor: surface, borderColor: accent }}>
+                  <div className="flex-1 bg-black/10" />
+                </div>
+              ))}
+            </div>
+            <div className="h-3.5 w-full" style={{ backgroundColor: accent, opacity: 0.35 }} />
+          </div>
+        ) : th.code === 'organic_natural' ? (
+          <div className="flex-1 flex flex-col gap-1 pt-1">
+            <div className="grid grid-cols-2 gap-1 h-8">
+              <div className="rounded-lg p-1 flex flex-col justify-center gap-0.5" style={{ backgroundColor: surface }}>
+                <div className="h-1.5 w-8 rounded-full" style={{ backgroundColor: primary }} />
+              </div>
+              <div className="rounded-lg" style={{ backgroundColor: primary, opacity: 0.85 }} />
+            </div>
+            <div className="flex items-center justify-center gap-1.5 py-0.5">
+              <div className="flex-1 h-2 rounded-full bg-black/10" />
+              <div className="w-5 h-5 rounded-full border-2 shrink-0" style={{ borderColor: accent, backgroundColor: primary }} />
+              <div className="flex-1 h-2 rounded-full bg-black/10" />
+            </div>
+            <div className="grid grid-cols-3 gap-1 flex-1">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="rounded-lg bg-black/10" />
+              ))}
+            </div>
+          </div>
+        ) : th.code === 'bold_creative' ? (
+          <div className="flex-1 flex flex-col gap-1 pt-1">
+            <div className="h-8 rounded-md p-1 flex items-center justify-between" style={{ backgroundColor: surface, border: `1px solid ${accent}33` }}>
+              <div className="h-2 w-12 rounded-full" style={{ backgroundColor: primary }} />
+              <div className="w-5 h-5 rounded-full" style={{ backgroundColor: accent }} />
+            </div>
+            <div className="grid grid-cols-2 gap-1">
+              <div className="h-4 rounded-sm" style={{ backgroundColor: accent, opacity: 0.25 }} />
+              <div className="h-4 rounded-sm" style={{ backgroundColor: primary, opacity: 0.2 }} />
+            </div>
+            <div className="grid grid-cols-5 gap-1 flex-1">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <div key={i} className="rounded-sm bg-black/10" />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex-1 flex flex-col gap-1 pt-1">
+            <div className="h-9 rounded-sm" style={{ backgroundColor: primary, opacity: 0.9 }} />
+            <div className="grid grid-cols-3 gap-1 flex-1">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="rounded-sm border border-black/10" style={{ backgroundColor: surface }} />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   // Modular Section Renderers
   const renderThemeStyleSection = () => (
     <div className="space-y-6">
@@ -975,8 +1208,11 @@ export default function BrandStudioPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {Object.values(FOUNDATIONAL_THEMES).map((th) => {
-            const isNew = ['aura', 'noir', 'vista', 'horizon', 'canvas'].includes(th.code);
+          {[...Object.values(FOUNDATIONAL_THEMES)]
+            .sort((a, b) => (isFlagshipTheme(a.code) === isFlagshipTheme(b.code) ? 0 : isFlagshipTheme(a.code) ? -1 : 1))
+            .map((th) => {
+            const isFlagship = isFlagshipTheme(th.code);
+            const isNew = isFlagship || ['aura', 'noir', 'vista', 'horizon', 'canvas'].includes(th.code);
             const isSelected = selectedThemeId === th.code;
             return (
               <button
@@ -994,6 +1230,7 @@ export default function BrandStudioPage() {
                   setCardStyle(th.cardStyle);
                   setButtonStyle(th.buttonStyle);
                   setImageRatio(th.imageRatio);
+                  setHomeSections(buildDefaultHomeSections(th.code));
                 }}
                 className={`text-left p-4 rounded-xl border transition flex flex-col justify-between space-y-2.5 relative cursor-pointer group ${
                   isSelected
@@ -1001,13 +1238,18 @@ export default function BrandStudioPage() {
                     : 'border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/60 dark:hover:bg-slate-800/40'
                 }`}
               >
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <div className="flex items-center gap-1.5">
+                <div className="space-y-1.5">
+                  {renderThemeLayoutThumbnail(th)}
+                  <div className="flex items-center justify-between gap-1 pt-0.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{th.name}</span>
-                      {isNew && (
+                      {isFlagship ? (
+                        <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-indigo-600 text-white shadow-2xs">
+                          Flagship
+                        </span>
+                      ) : isNew ? (
                         <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-500 text-white shadow-2xs">{t('brandStudio.new')}</span>
-                      )}
+                      ) : null}
                     </div>
                     {isSelected ? (
                       <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -1850,6 +2092,203 @@ export default function BrandStudioPage() {
               )}
             </div>
           </div>
+
+      {/* Multi-Slide Hero Carousel Manager */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <ImageIcon className="w-4 h-4 text-indigo-600" />
+              <span>Hero Slider Banners (2–4 Auto-Sliding Images)</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Flagship themes automatically animate between up to 4 hero slides. If fewer than 2 are uploaded, your Primary Banner and top catalog photography fill remaining slides.
+            </p>
+          </div>
+          <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+            {heroSlides.length} / 4 slides
+          </span>
+        </div>
+
+        <input
+          ref={heroSlideInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="hidden"
+          onChange={(e) => handleHeroSlideUpload(e.target.files)}
+        />
+
+        {heroSlides.length > 0 && (
+          <div className="space-y-3">
+            {heroSlides.map((slide, idx) => (
+              <div
+                key={`${slide.imageUrl}-${idx}`}
+                className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row gap-3 items-start"
+              >
+                <div className="w-28 h-16 rounded-lg overflow-hidden border border-slate-200 bg-white shrink-0">
+                  <SafeImage src={slide.imageUrl} alt={`Slide ${idx + 1}`} className="w-full h-full object-cover" />
+                </div>
+                <div className="flex-1 w-full space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Slide {idx + 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setHeroSlides((prev) => prev.filter((_, i) => i !== idx))}
+                      className="text-xs text-rose-600 hover:text-rose-700 font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Remove</span>
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={slide.title || ''}
+                      onChange={(e) =>
+                        setHeroSlides((prev) =>
+                          prev.map((s, i) => (i === idx ? { ...s, title: e.target.value } : s))
+                        )
+                      }
+                      placeholder="Optional slide headline override"
+                      className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                    />
+                    <input
+                      type="text"
+                      value={slide.subtitle || ''}
+                      onChange={(e) =>
+                        setHeroSlides((prev) =>
+                          prev.map((s, i) => (i === idx ? { ...s, subtitle: e.target.value } : s))
+                        )
+                      }
+                      placeholder="Optional slide caption override"
+                      className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {heroSlides.length < 4 && (
+          <div className="flex flex-col sm:flex-row gap-2 pt-1">
+            <button
+              type="button"
+              disabled={uploadingHeroSlide}
+              onClick={() => heroSlideInputRef.current?.click()}
+              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              {uploadingHeroSlide ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+              <span>{uploadingHeroSlide ? 'Uploading Slide...' : 'Upload Slide Photo'}</span>
+            </button>
+            <div className="flex-1 flex gap-2">
+              <input
+                type="url"
+                value={newSlideUrlInput}
+                onChange={(e) => setNewSlideUrlInput(e.target.value)}
+                placeholder="Or paste https://... or /media/... slide image URL"
+                className="flex-1 px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono bg-white"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const trimmed = newSlideUrlInput.trim();
+                  if (!trimmed) return;
+                  if (!/^https?:\/\/|^\/media\//i.test(trimmed)) {
+                    alert('Please enter a valid https:// or /media/ image URL.');
+                    return;
+                  }
+                  setHeroSlides((prev) => [...prev.slice(0, 3), { imageUrl: trimmed, title: '', subtitle: '' }]);
+                  setNewSlideUrlInput('');
+                }}
+                className="px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer shrink-0"
+              >
+                Add URL
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Homepage Sections Enable / Disable & Layout Reordering */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Layers className="w-4 h-4 text-blue-600" />
+              <span>Homepage Sections & Display Order</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Toggle storefront homepage blocks on or off and reorder how Flagship themes stack them.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setHomeSections(buildDefaultHomeSections(selectedThemeId))}
+            className="text-xs font-semibold text-blue-600 hover:text-blue-700 px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50/70 cursor-pointer"
+          >
+            Reset to Theme Default
+          </button>
+        </div>
+
+        <div className="space-y-2">
+          {homeSections.map((sec, idx) => {
+            const meta = HOMEPAGE_SECTION_REGISTRY.find((m) => m.id === sec.sectionType);
+            return (
+              <div
+                key={sec.sectionType}
+                className={`flex items-center justify-between gap-3 p-3 rounded-xl border transition ${
+                  sec.isEnabled
+                    ? 'bg-slate-50/80 border-slate-200'
+                    : 'bg-slate-50/30 border-slate-200/60 opacity-60'
+                }`}
+              >
+                <label className="flex items-start gap-3 cursor-pointer flex-1 min-w-0">
+                  <input
+                    type="checkbox"
+                    checked={sec.isEnabled}
+                    onChange={() => toggleHomeSection(idx)}
+                    className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 truncate">
+                      {meta?.label || sec.sectionType}
+                    </div>
+                    {meta?.description && (
+                      <div className="text-[11px] text-slate-500 leading-snug">
+                        {meta.description}
+                      </div>
+                    )}
+                  </div>
+                </label>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={() => moveHomeSection(idx, -1)}
+                    aria-label={`Move ${meta?.label || sec.sectionType} up`}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-35 cursor-pointer"
+                  >
+                    <ChevronUp className="w-3.5 h-3.5 text-slate-700" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === homeSections.length - 1}
+                    onClick={() => moveHomeSection(idx, 1)}
+                    aria-label={`Move ${meta?.label || sec.sectionType} down`}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-35 cursor-pointer"
+                  >
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-700" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
 
     </div>
   );

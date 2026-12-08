@@ -1,21 +1,27 @@
+databases:
+  - name: letzshop-db
+    databaseName: letzshop
+    user: letzshop
+    plan: free
+
 services:
   # --------------------------------------------------------------------------
-  # 1. Backend REST API (NestJS Fastify) - Single Service Initial Deployment
+  # 1. Backend REST API (NestJS Fastify)
   # --------------------------------------------------------------------------
   - type: web
     name: simply-ecommerce-api
     runtime: node
     plan: free
-    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @simply/db generate && pnpm turbo run build --filter=@simply/api...
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @simply/db generate && pnpm turbo run build --filter=@simply/api...
     startCommand: pnpm --filter @simply/db migrate && node apps/api/dist/main.js
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
         value: production
-      # External PostgreSQL Connection String (e.g. Neon, Supabase, AWS RDS).
-      # Set this value in the Render dashboard or when prompted during Blueprint creation.
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: letzshop-db
+          property: connectionString
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: JWT_REFRESH_SECRET
@@ -24,7 +30,8 @@ services:
         generateValue: true
       - key: OTP_DEV_MOCK_ENABLED
         value: "false"
-      # Provide mailbox credentials securely in the deployment environment.
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://letzshop-storefront.onrender.com,https://letzshop-seller.onrender.com,https://letzshop-admin.onrender.com
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
@@ -41,3 +48,54 @@ services:
         value: local
       - key: MEDIA_PUBLIC_URL_PREFIX
         value: https://simply-ecommerce-api.onrender.com/media/file
+
+  # --------------------------------------------------------------------------
+  # 2. Customer Storefront (Next.js)
+  # --------------------------------------------------------------------------
+  - type: web
+    name: letzshop-storefront
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @simply/db generate && pnpm turbo run build --filter=@simply/storefront...
+    startCommand: pnpm --filter @simply/storefront exec next start -p $PORT
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        value: https://simply-ecommerce-api.onrender.com
+      - key: NEXT_PUBLIC_SELLER_URL
+        value: https://letzshop-seller.onrender.com
+
+  # --------------------------------------------------------------------------
+  # 3. Seller / Merchant Dashboard (Next.js)
+  # --------------------------------------------------------------------------
+  - type: web
+    name: letzshop-seller
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @simply/db generate && pnpm turbo run build --filter=@simply/seller...
+    startCommand: pnpm --filter @simply/seller exec next start -p $PORT
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        value: https://simply-ecommerce-api.onrender.com
+      - key: NEXT_PUBLIC_STOREFRONT_URL
+        value: https://letzshop-storefront.onrender.com
+      - key: NEXT_PUBLIC_SELLER_URL
+        value: https://letzshop-seller.onrender.com
+
+  # --------------------------------------------------------------------------
+  # 4. Super Admin Portal (Next.js)
+  # --------------------------------------------------------------------------
+  - type: web
+    name: letzshop-admin
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @simply/db generate && pnpm turbo run build --filter=@simply/admin...
+    startCommand: pnpm --filter @simply/admin exec next start -p $PORT
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        value: https://simply-ecommerce-api.onrender.com

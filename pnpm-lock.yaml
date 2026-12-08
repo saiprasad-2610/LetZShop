@@ -320,6 +320,9 @@ importers:
       twilio:
         specifier: ^6.1.2
         version: 6.1.2(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      xlsx:
+        specifier: ^0.18.5
+        version: 0.18.5
     devDependencies:
       '@nestjs/cli':
         specifier: ^11.0.5

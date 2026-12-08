@@ -1,13 +1,13 @@
 import { getPublicStoreUrl } from '@simply/types';
 import React, { useState, useEffect } from 'react';
 import Head from 'next/head';
-import { 
-  CreditCard, 
-  Check, 
-  Sparkles, 
-  AlertCircle, 
-  Globe, 
-  Lock, 
+import {
+  CreditCard,
+  Check,
+  Sparkles,
+  AlertCircle,
+  Globe,
+  Lock,
   ShieldCheck,
   Zap,
   ArrowRight,
@@ -46,6 +46,24 @@ export default function SubscriptionPage() {
   const [store, setStore] = useState<any>(null);
   const [activating, setActivating] = useState<string | null>(null);
   const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<string | null>(null);
+  const [useAutopay, setUseAutopay] = useState<boolean>(true);
+  const [cancellingAutopay, setCancellingAutopay] = useState<boolean>(false);
+
+  const handleCancelAutopay = async () => {
+    if (!window.confirm('Are you sure you want to cancel Autopay? Your store will remain active until the end of your billing cycle, but will not automatically renew.')) {
+      return;
+    }
+    setCancellingAutopay(true);
+    try {
+      await api.subscriptions.cancelAutopay();
+      alert('Autopay has been cancelled. Your subscription remains active until ' + (currentSub?.currentPeriodEnd ? new Date(currentSub.currentPeriodEnd).toLocaleDateString() : 'period end') + '.');
+      await loadSubscriptionInfo();
+    } catch (err: any) {
+      alert(err.message || 'Failed to cancel Autopay.');
+    } finally {
+      setCancellingAutopay(false);
+    }
+  };
 
   const handleDownloadInvoice = async (invoiceId: string, invoiceNumber: string) => {
     setDownloadingInvoiceId(invoiceId);
@@ -105,7 +123,9 @@ export default function SubscriptionPage() {
   };
 
   const isLive = (store?.status === 'LIVE' || store?.status === 'ACTIVE') && currentSub?.status === 'ACTIVE';
-  const isExpired = currentSub?.status === 'EXPIRED' || store?.status === 'SUSCRIPTION_EXPIRED' || store?.status === 'SUSPENDED';
+  const isHaltedOrPastDue = currentSub?.mandateStatus === 'HALTED' || currentSub?.status === 'PAST_DUE';
+  const isRetryingMandate = currentSub?.mandateStatus === 'RETRYING';
+  const isExpired = currentSub?.status === 'EXPIRED' || isHaltedOrPastDue || store?.status === 'SUSCRIPTION_EXPIRED' || store?.status === 'SUSPENDED';
 
   // Find the canonical Launch plan by identity; its price comes from the backend.
   const launchPlan = plans.find((p) => p.code === 'STARTER_MONTHLY') || plans.find((p) => p.purchasable);
@@ -118,7 +138,13 @@ export default function SubscriptionPage() {
     setActivating(planToActivate.id);
 
     try {
-      if (currentSub?.planId === planToActivate.id && isLive) {
+      const canEnrollAutopayOnCurrent =
+        useAutopay &&
+        isLive &&
+        currentSub?.planId === planToActivate.id &&
+        (!currentSub?.autopayEnabled || currentSub?.cancelAtPeriodEnd);
+
+      if (currentSub?.planId === planToActivate.id && isLive && !canEnrollAutopayOnCurrent) {
         alert(t('subscription.alreadySubscribed'));
         setActivating(null);
         return;
@@ -132,6 +158,74 @@ export default function SubscriptionPage() {
         return;
       }
 
+      if (useAutopay) {
+        // --- 1. RECURRING AUTOPAY CHECKOUT (UPI Autopay & Tokenized Cards) ---
+        const autopayData = await api.subscriptions.createAutopaySubscription(planToActivate.id);
+
+        let prefillEmail = user?.email || store?.supportEmail || '';
+        const prefillName = user?.fullName || store?.name || 'Merchant';
+        const prefillContact = user?.phone || store?.supportPhone || '';
+
+        if (!prefillEmail) {
+          const inputEmail = window.prompt('Please confirm your merchant billing email address for payment receipt:');
+          if (!inputEmail || !inputEmail.includes('@')) {
+            alert('A valid merchant billing email is required to proceed with checkout.');
+            setActivating(null);
+            return;
+          }
+          prefillEmail = inputEmail.trim();
+        }
+
+        const options = {
+          key: autopayData.keyId,
+          subscription_id: autopayData.subscriptionId,
+          name: 'LetzShop Platform',
+          description: `Plan: ${planToActivate.name} (Recurring Autopay)`,
+          prefill: {
+            name: prefillName,
+            contact: prefillContact,
+            email: prefillEmail,
+          },
+          theme: {
+            color: '#10B981',
+          },
+          modal: {
+            ondismiss: function () {
+              setActivating(null);
+            },
+          },
+          handler: async function (response: {
+            razorpay_payment_id: string;
+            razorpay_subscription_id: string;
+            razorpay_signature: string;
+          }) {
+            try {
+              await api.subscriptions.verifyAutopay({
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_subscription_id: response.razorpay_subscription_id,
+                razorpay_signature: response.razorpay_signature,
+              });
+
+              alert('🎉 Autopay Mandate Active! Your store is now LIVE with automatic monthly renewal.');
+              await loadSubscriptionInfo();
+            } catch (verifyErr: any) {
+              alert(verifyErr.message || t('subscription.paymentFailed'));
+            } finally {
+              setActivating(null);
+            }
+          },
+        };
+
+        const rzp = new (window as any).Razorpay(options);
+        rzp.on('payment.failed', function (errResp: any) {
+          alert(t('subscription.paymentFailed') + (errResp.error?.description || ''));
+          setActivating(null);
+        });
+        rzp.open();
+        return;
+      }
+
+      // --- 2. ONE-TIME (MANUAL 1-MONTH) CHECKOUT ---
       // Backend calculates authoritative plan amount and creates Razorpay Order
       const orderData = await api.subscriptions.createOrder(planToActivate.id, 'MONTHLY');
 
@@ -219,7 +313,7 @@ export default function SubscriptionPage() {
   return (
     <Layout>
       <Head>
-        <title>{t('subscription.title')} | Simply Seller</title>
+        <title>{`${t('subscription.title')} | Simply Seller`}</title>
       </Head>
 
       <div className="space-y-8 max-w-7xl mx-auto">
@@ -235,13 +329,12 @@ export default function SubscriptionPage() {
 
         {/* Current Status Card */}
         <div
-          className={`p-6 rounded-2xl border shadow-xs transition-colors ${
-            isLive
-              ? 'bg-emerald-500/10 border-emerald-500/30'
-              : isExpired
+          className={`p-6 rounded-2xl border shadow-xs transition-colors ${isLive
+            ? 'bg-emerald-500/10 border-emerald-500/30'
+            : isExpired
               ? 'bg-rose-500/10 border-rose-500/30'
               : 'bg-amber-500/10 border-amber-500/30'
-          }`}
+            }`}
         >
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="space-y-1">
@@ -273,18 +366,18 @@ export default function SubscriptionPage() {
               <p className="text-xs text-[var(--merchant-text-muted)]">
                 {isLive
                   ? t('subscription.liveDesc', {
-                      plan: currentSub?.plan?.name || 'Active Plan',
-                      date: currentSub?.currentPeriodEnd
-                        ? new Date(currentSub.currentPeriodEnd).toLocaleDateString(locale, {
-                            day: 'numeric',
-                            month: 'long',
-                            year: 'numeric',
-                          })
-                        : '',
-                    })
+                    plan: currentSub?.plan?.name || 'Active Plan',
+                    date: currentSub?.currentPeriodEnd
+                      ? new Date(currentSub.currentPeriodEnd).toLocaleDateString(locale, {
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric',
+                      })
+                      : '',
+                  })
                   : isExpired
-                  ? t('subscription.expiredDesc')
-                  : t('subscription.privateDesc')}
+                    ? t('subscription.expiredDesc')
+                    : t('subscription.privateDesc')}
               </p>
             </div>
 
@@ -298,6 +391,115 @@ export default function SubscriptionPage() {
                 {t('subscription.visitPublicStorefront')}
               </a>
             )}
+          </div>
+
+          {/* Autopay Active Status Banner & Cancel Action */}
+          {isLive && currentSub?.autopayEnabled && currentSub?.mandateStatus === 'ACTIVE' && (
+            <div className="mt-4 pt-4 border-t border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 text-emerald-400 font-medium">
+                <Zap className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>
+                  <strong>UPI Autopay / Card Active:</strong> Your plan automatically renews on{' '}
+                  <strong className="text-[var(--merchant-text)]">
+                    {currentSub.nextBillingAt
+                      ? new Date(currentSub.nextBillingAt).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })
+                      : currentSub.currentPeriodEnd
+                        ? new Date(currentSub.currentPeriodEnd).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })
+                        : 'the next billing cycle'}
+                  </strong>
+                  .
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={cancellingAutopay}
+                onClick={handleCancelAutopay}
+                className="px-3 py-1 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 rounded-lg font-semibold transition self-start sm:self-auto cursor-pointer"
+              >
+                {cancellingAutopay ? 'Cancelling...' : 'Cancel Autopay'}
+              </button>
+            </div>
+          )}
+
+          {isLive && currentSub?.cancelAtPeriodEnd && (
+            <div className="mt-4 pt-4 border-t border-amber-500/20 text-xs text-amber-400 flex items-center gap-2">
+              <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>
+                Autopay has been cancelled. Your store and plan benefits remain fully active until{' '}
+                <strong>
+                  {currentSub?.currentPeriodEnd
+                    ? new Date(currentSub.currentPeriodEnd).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })
+                    : 'period end'}
+                </strong>
+                .
+              </span>
+            </div>
+          )}
+
+          {isRetryingMandate && (
+            <div className="mt-4 pt-4 border-t border-amber-500/20 text-xs text-amber-400 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>
+                Your recent automatic renewal debit is pending retry by Razorpay/your bank. Ensure sufficient balance in your linked UPI/card account to avoid store interruption.
+              </span>
+            </div>
+          )}
+
+          {isHaltedOrPastDue && (
+            <div className="mt-4 pt-4 border-t border-rose-500/20 text-xs text-rose-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>
+                  <strong>Autopay Renewal Failed:</strong> Your recurring mandate was halted after failed debit retries, and public storefront access is paused. Re-authorize Autopay below to bring your store back online immediately.
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Payment Mode Selector: Autopay vs One-Time */}
+        <div className="bg-[var(--merchant-surface)] p-4 sm:p-5 rounded-2xl border border-[var(--merchant-border)] flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 shrink-0">
+              <Zap className="w-5 h-5 text-emerald-500" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold text-sm text-[var(--merchant-text)]">
+                  Recurring Autopay (UPI Autopay & Tokenized Cards)
+                </span>
+                <span className="text-[10px] bg-emerald-500/15 text-emerald-400 font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider border border-emerald-500/20">
+                  Recommended
+                </span>
+              </div>
+              <p className="text-xs text-[var(--merchant-text-muted)] mt-0.5">
+                Automatic monthly renewal via Google Pay, PhonePe, Paytm, BHIM, or Cards. No manual interruptions. Cancel anytime with 1 click.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 bg-[var(--merchant-surface-muted)] p-1 rounded-xl border border-[var(--merchant-border)] shrink-0 self-start md:self-auto">
+            <button
+              type="button"
+              onClick={() => setUseAutopay(true)}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${useAutopay
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'text-[var(--merchant-text-muted)] hover:text-[var(--merchant-text)]'
+                }`}
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>Autopay (Recurring)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setUseAutopay(false)}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${!useAutopay
+                ? 'bg-[var(--merchant-surface)] text-[var(--merchant-text)] shadow-xs border border-[var(--merchant-border)]'
+                : 'text-[var(--merchant-text-muted)] hover:text-[var(--merchant-text)]'
+                }`}
+            >
+              <span>1-Month (Manual)</span>
+            </button>
           </div>
         </div>
 
@@ -317,13 +519,12 @@ export default function SubscriptionPage() {
               return (
                 <div
                   key={p.id || p.code}
-                  className={`bg-[var(--merchant-surface)] rounded-2xl border p-6 flex flex-col justify-between transition-all duration-200 shadow-xs relative h-full ${
-                    isCurrent
-                      ? 'border-emerald-500 ring-2 ring-emerald-500/20'
-                      : badgeText
-                        ? 'border-[var(--merchant-primary)] ring-2 ring-[var(--merchant-primary)]/20 shadow-md'
-                        : 'border-[var(--merchant-border)]'
-                  } ${isComingSoon ? 'opacity-90' : ''}`}
+                  className={`bg-[var(--merchant-surface)] rounded-2xl border p-6 flex flex-col justify-between transition-all duration-200 shadow-xs relative h-full ${isCurrent
+                    ? 'border-emerald-500 ring-2 ring-emerald-500/20'
+                    : badgeText
+                      ? 'border-[var(--merchant-primary)] ring-2 ring-[var(--merchant-primary)]/20 shadow-md'
+                      : 'border-[var(--merchant-border)]'
+                    } ${isComingSoon ? 'opacity-90' : ''}`}
                 >
                   {isCurrent ? (
                     <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-emerald-600 text-white text-[11px] font-bold uppercase tracking-wider px-3 py-0.5 rounded-full shadow-xs">
@@ -383,21 +584,25 @@ export default function SubscriptionPage() {
                     )}
 
                     {/* Highlights - rendered only if Admin entered highlights */}
-                    {p.highlights && p.highlights.length > 0 && (
-                      <div className="border-t border-[var(--merchant-border)] pt-4 space-y-2.5 text-xs text-[var(--merchant-text-secondary)]">
-                        {p.highlights.map((h: any, idx: number) => (
-                          <div key={h.id || idx} className="flex items-start gap-2">
-                            <Check className={`w-4 h-4 flex-shrink-0 mt-0.5 ${isComingSoon ? 'text-amber-500' : 'text-emerald-500'}`} />
-                            <span>{h.text}</span>
-                          </div>
-                        ))}
+                    <div className="border-t border-[var(--merchant-border)] pt-4 space-y-2.5 text-xs text-[var(--merchant-text-secondary)]">
+                      <div className="flex items-center gap-2">
+                        <Check className={`w-4 h-4 flex-shrink-0 ${p.bulkImportAllowed ? 'text-emerald-500' : 'text-gray-400'}`} />
+                        <span className={p.bulkImportAllowed ? 'font-semibold text-emerald-400' : 'text-[var(--merchant-text-muted)] line-through'}>
+                          Bulk Product Import (Excel / CSV)
+                        </span>
                       </div>
-                    )}
+                      {p.highlights && p.highlights.map((h: any, idx: number) => (
+                        <div key={h.id || idx} className="flex items-start gap-2">
+                          <Check className={`w-4 h-4 flex-shrink-0 mt-0.5 ${isComingSoon ? 'text-amber-500' : 'text-emerald-500'}`} />
+                          <span>{h.text}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
 
                   {/* Card Footer / CTA */}
                   <div className="pt-6 mt-auto">
-                    {isCurrent ? (
+                    {isCurrent && !(useAutopay && (!currentSub?.autopayEnabled || currentSub?.cancelAtPeriodEnd)) ? (
                       <button
                         type="button"
                         disabled
@@ -432,9 +637,20 @@ export default function SubscriptionPage() {
                       >
                         {activating === p.id ? (
                           t('subscription.activating')
+                        ) : useAutopay ? (
+                          <>
+                            <Zap className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
+                            <span>
+                              {isHaltedOrPastDue && currentSub?.planId === p.id
+                                ? 'Re-authorize Autopay'
+                                : isCurrent
+                                  ? 'Enable Autopay on Current Plan'
+                                  : 'Subscribe with UPI Autopay'}
+                            </span>
+                          </>
                         ) : (
                           <>
-                            <span>Pay Online with Razorpay</span>
+                            <span>Pay Once (1-Month)</span>
                             <ArrowRight className="w-3.5 h-3.5" />
                           </>
                         )}
@@ -454,9 +670,9 @@ export default function SubscriptionPage() {
               <History className="w-5 h-5 text-[var(--merchant-text-muted)]" />
               <span>{t('subscription.billingDetailsTitle')}</span>
             </h2>
-            
+
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              
+
               {/* Active Plan Details */}
               <div className="bg-[var(--merchant-surface)] rounded-2xl border border-[var(--merchant-border)] p-6 shadow-xs flex flex-col justify-between transition-colors">
                 <div>
@@ -496,7 +712,7 @@ export default function SubscriptionPage() {
                     <div className="flex justify-between items-center">
                       <span className="text-[var(--merchant-text-muted)]">{t('subscription.autoRenew')}</span>
                       <span className="font-medium text-[var(--merchant-text-secondary)]">
-                        {!currentSub.cancelAtPeriodEnd ? t('subscription.enabled') : t('subscription.disabled')}
+                        {currentSub.autopayEnabled && !currentSub.cancelAtPeriodEnd ? t('subscription.enabled') : t('subscription.disabled')}
                       </span>
                     </div>
                   </div>
@@ -511,7 +727,7 @@ export default function SubscriptionPage() {
                     <span>{t('subscription.invoiceHistory')}</span>
                   </h3>
                 </div>
-                
+
                 {(!currentSub.invoices || currentSub.invoices.length === 0) ? (
                   <div className="flex-1 flex flex-col items-center justify-center p-8 text-[var(--merchant-text-muted)]">
                     <FileText className="w-8 h-8 mb-2 opacity-50" />
@@ -542,11 +758,10 @@ export default function SubscriptionPage() {
                               {formatPaise(inv.amountPaise)}
                             </td>
                             <td className="px-6 py-4">
-                              <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                                inv.status === 'PAID' ? 'bg-emerald-500/15 text-emerald-500' :
+                              <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${inv.status === 'PAID' ? 'bg-emerald-500/15 text-emerald-500' :
                                 inv.status === 'PENDING' ? 'bg-amber-500/15 text-amber-500' :
-                                'bg-[var(--merchant-surface-muted)] text-[var(--merchant-text-muted)]'
-                              }`}>
+                                  'bg-[var(--merchant-surface-muted)] text-[var(--merchant-text-muted)]'
+                                }`}>
                                 {inv.status}
                               </span>
                             </td>

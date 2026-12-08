@@ -9,7 +9,7 @@ import {
   StoreSubscriptionExpiredException,
 } from '../../common/exceptions/domain.exceptions';
 import { ErrorCode } from '@simply/api-contracts';
-import { AuthenticatedUser } from '@simply/types';
+import { AuthenticatedUser, sanitizeSubdomain } from '@simply/types';
 
 export interface StoreVisibilityResult {
   store: Store;
@@ -50,6 +50,7 @@ export class SubscriptionVisibilityService {
         OR: [
           { slug: storeSlugOrId },
           { subdomain: storeSlugOrId },
+          { subdomain: sanitizeSubdomain(storeSlugOrId) },
           { customDomain: storeSlugOrId },
           { id: storeSlugOrId },
         ],

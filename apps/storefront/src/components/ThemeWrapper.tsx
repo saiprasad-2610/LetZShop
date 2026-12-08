@@ -42,6 +42,11 @@ export const ThemeWrapper: React.FC<ThemeWrapperProps> = ({
     vista: "'DM Serif Display', Georgia, serif",
     horizon: "'Plus Jakarta Sans', system-ui, sans-serif",
     canvas: "'Outfit', system-ui, sans-serif",
+    modern_editorial: "'Playfair Display', Georgia, serif",
+    modern_commerce: "'Plus Jakarta Sans', system-ui, sans-serif",
+    luxury_boutique: "'Cinzel', Georgia, serif",
+    organic_natural: "'DM Serif Display', Georgia, serif",
+    bold_creative: "'Montserrat', system-ui, sans-serif",
   };
 
   const fontBodyMap: Record<string, string> = {
@@ -57,6 +62,11 @@ export const ThemeWrapper: React.FC<ThemeWrapperProps> = ({
     vista: "'Plus Jakarta Sans', system-ui, sans-serif",
     horizon: "'Inter', system-ui, sans-serif",
     canvas: "'Plus Jakarta Sans', system-ui, sans-serif",
+    modern_editorial: "'Plus Jakarta Sans', system-ui, sans-serif",
+    modern_commerce: "'Inter', system-ui, sans-serif",
+    luxury_boutique: "'Plus Jakarta Sans', system-ui, sans-serif",
+    organic_natural: "'Plus Jakarta Sans', system-ui, sans-serif",
+    bold_creative: "'Inter', system-ui, sans-serif",
   };
 
   const headingFont = presetFont?.heading || themeConfig?.typography?.fontHeading || fontHeadingMap[themeCode] || fontHeadingMap.atelier;

@@ -26,6 +26,7 @@ import { StoreFooter } from '../../../../components/StoreFooter';
 import { SafeImage } from '../../../../components/ui/SafeImage';
 import { formatPaise } from '@simply/ui';
 import { getSellerStorePreviewUrl } from '../../../../utils/config';
+import { recordRecentlyViewedProduct } from '../../../../components/storefront/theme-utils';
 import { ProductReviewsSection } from '../../../../components/ProductReviewsSection';
 import { useStorefrontI18n } from '@simply/i18n';
 import { normalizeIndianPhone } from '@simply/api-contracts';
@@ -334,6 +335,7 @@ export default function ProductDetailPage() {
       };
 
       setProduct(fullProd);
+      recordRecentlyViewedProduct(String(slug), fullProd.id);
 
       // Select deterministic first available variant (Part 28)
       if (fullProd.options && fullProd.options.length > 0) {
@@ -589,7 +591,12 @@ export default function ProductDetailPage() {
         </div>
       )}
 
-      <StoreHeader store={store} themeConfig={themeConfig} />
+      <StoreHeader
+        store={store}
+        themeConfig={themeConfig}
+        categories={storeData.categories || []}
+        products={storeData.products || []}
+      />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* Breadcrumb */}
@@ -605,12 +612,18 @@ export default function ProductDetailPage() {
           <span className="font-semibold text-[var(--store-text-primary)] line-clamp-1">{displayTitle}</span>
         </div>
 
-        {/* Product Hero Split (Gallery Left / Commercials Right) */}
+        {/* Product Hero Split (Theme-Adapted Gallery Left / Commercials Right) */}
+        {(() => {
+          const pdpTheme = themeConfig?.themeId || 'atelier';
+          const isEditorialGallery = pdpTheme === 'modern_editorial' || pdpTheme === 'luxury_boutique';
+          const isBoldCreativePdp = pdpTheme === 'bold_creative';
+          const isOrganicPdp = pdpTheme === 'organic_natural';
+          return (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
           {/* LEFT: Dynamic Image Gallery */}
-          <div className="lg:col-span-5 xl:col-span-5 space-y-3 lg:sticky lg:top-24">
+          <div className={`${isEditorialGallery ? 'lg:col-span-6' : 'lg:col-span-5 xl:col-span-5'} space-y-3 lg:sticky lg:top-24`}>
             {/* Primary Main Viewport */}
-            <div className="aspect-square max-h-[460px] w-full bg-[var(--store-surface)] store-surface rounded-2xl overflow-hidden border border-[var(--store-border)] shadow-xs relative group flex items-center justify-center p-4 sm:p-6">
+            <div className={`${isEditorialGallery ? 'aspect-[4/4.6] max-h-[560px] rounded-none' : isBoldCreativePdp ? 'aspect-square max-h-[480px] rounded-none border-2 border-black shadow-[6px_6px_0px_0px_var(--theme-accent)]' : isOrganicPdp ? 'aspect-square max-h-[480px] rounded-[2rem]' : 'aspect-square max-h-[460px] rounded-2xl'} w-full bg-[var(--store-surface)] store-surface overflow-hidden border border-[var(--store-border)] shadow-xs relative group flex items-center justify-center p-4 sm:p-6`}>
               <SafeImage
                 data-testid="product-main-image"
                 src={
@@ -991,6 +1004,8 @@ export default function ProductDetailPage() {
 
           </div>
         </div>
+          );
+        })()}
 
         {/* Customer Reviews Section (Requirements 31, 32, 33, 64) */}
         <ProductReviewsSection

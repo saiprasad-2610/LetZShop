@@ -50,6 +50,7 @@ interface PlanFormData {
   maxStaff: number;
   maxStorageMb: number;
   customDomainAllowed: boolean;
+  bulkImportAllowed: boolean;
   isPublic: boolean;
   highlights: Array<{ text: string; sortOrder: number }>;
 }
@@ -71,6 +72,7 @@ const initialFormData: PlanFormData = {
   maxStaff: 5,
   maxStorageMb: 2048,
   customDomainAllowed: false,
+  bulkImportAllowed: false,
   isPublic: true,
   highlights: [],
 };
@@ -158,6 +160,7 @@ export default function AdminBillingPage() {
       maxStaff: plan.maxStaff,
       maxStorageMb: plan.maxStorageMb,
       customDomainAllowed: Boolean(plan.customDomainAllowed),
+      bulkImportAllowed: Boolean((plan as any).bulkImportAllowed),
       isPublic: Boolean(plan.isPublic),
       highlights: (plan.highlights || []).map((h, idx) => ({
         text: h.text,
@@ -236,6 +239,7 @@ export default function AdminBillingPage() {
           maxStaff: Number(formData.maxStaff),
           maxStorageMb: Number(formData.maxStorageMb),
           customDomainAllowed: formData.customDomainAllowed,
+          bulkImportAllowed: formData.bulkImportAllowed,
           isPublic: formData.isPublic,
           gstEnabled: formData.gstEnabled,
           gstPercent: formData.gstEnabled ? Number(formData.gstPercent) : 0,
@@ -260,6 +264,7 @@ export default function AdminBillingPage() {
           maxStaff: Number(formData.maxStaff),
           maxStorageMb: Number(formData.maxStorageMb),
           customDomainAllowed: formData.customDomainAllowed,
+          bulkImportAllowed: formData.bulkImportAllowed,
           isPublic: formData.isPublic,
           gstEnabled: formData.gstEnabled,
           gstPercent: formData.gstEnabled ? Number(formData.gstPercent) : 0,
@@ -616,6 +621,18 @@ export default function AdminBillingPage() {
                             className={`font-semibold ${p.customDomainAllowed ? 'text-admin-accent' : 'text-admin-muted'}`}
                           >
                             {p.customDomainAllowed ? 'Included' : 'Not Allowed'}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <span className="text-admin-muted flex items-center gap-1.5">
+                            <Layers className="w-3.5 h-3.5 text-admin-muted" />
+                            <span>Bulk Product Import:</span>
+                          </span>
+                          <span
+                            className={`font-semibold ${(p as any).bulkImportAllowed ? 'text-admin-accent' : 'text-admin-muted'}`}
+                          >
+                            {(p as any).bulkImportAllowed ? 'Enabled' : 'Disabled'}
                           </span>
                         </div>
                       </div>
@@ -1200,6 +1217,21 @@ export default function AdminBillingPage() {
                       className="w-4 h-4 text-admin-accent rounded focus:ring-admin-border"
                     />
                     <span>Allow Custom Domain Mapping (e.g. mystore.com)</span>
+                  </label>
+
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-admin-secondary pt-1">
+                    <input
+                      type="checkbox"
+                      checked={formData.bulkImportAllowed}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          bulkImportAllowed: e.target.checked,
+                        })
+                      }
+                      className="w-4 h-4 text-admin-accent rounded focus:ring-admin-border"
+                    />
+                    <span>Enable Bulk Product Adding / Import (Excel & CSV)</span>
                   </label>
                 </div>
 

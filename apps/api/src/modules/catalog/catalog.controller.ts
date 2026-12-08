@@ -14,6 +14,7 @@ import {
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { CatalogService } from './catalog.service';
 import { CreateProductDto } from './dto/catalog.dto';
+import { BulkImportRequestDto } from './dto/bulk-import.dto';
 import { TenantGuard } from '../../common/guards/tenant.guard';
 import { CurrentTenant, CurrentUser } from '../../common/decorators';
 import { AuthenticatedUser, TenantContext } from '@simply/types';
@@ -33,6 +34,16 @@ export class CatalogController {
     @Body() dto: CreateProductDto
   ) {
     return this.catalogService.createProduct(tenant, dto, user.userId);
+  }
+
+  @Post('bulk-import')
+  @ApiOperation({ summary: 'Bulk import products from CSV/Excel data with plan verification' })
+  async bulkImport(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: BulkImportRequestDto
+  ) {
+    return this.catalogService.bulkImportProducts(tenant, dto, user.userId);
   }
 
   @Get()

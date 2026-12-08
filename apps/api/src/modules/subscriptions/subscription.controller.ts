@@ -16,6 +16,7 @@ import {
 import { generateInvoicePdfBuffer } from '../admin/invoice-pdf.util';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { SubscriptionService, MONTHLY_SUBSCRIPTION_DAYS } from './subscription.service';
+import { RazorpaySubscriptionService } from './razorpay-subscription.service';
 import { PaymentsService } from '../payments/payments.service';
 import { CurrentUser, CurrentTenant, Roles, Public } from '../../common/decorators';
 import { TenantGuard } from '../../common/guards/tenant.guard';
@@ -30,6 +31,7 @@ export class SubscriptionController {
   constructor(
     private readonly subscriptionService: SubscriptionService,
     private readonly paymentsService: PaymentsService,
+    private readonly razorpaySubService: RazorpaySubscriptionService,
     private readonly prisma: PrismaClient
   ) {}
 
@@ -182,6 +184,82 @@ export class SubscriptionController {
     }
   ) {
     return this.paymentsService.verifyAndCapturePayment(body);
+  }
+
+  @UseGuards(TenantGuard)
+  @Post('create-autopay-subscription')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Create Razorpay Recurring Subscription Mandate (UPI Autopay & Cards)' })
+  async createAutopaySubscription(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: { planId: string }
+  ) {
+    if (!body?.planId) {
+      throw new BadRequestException('planId is required.');
+    }
+
+    return this.razorpaySubService.createAutopaySubscription(tenant.tenantId, body.planId, {
+      name: user.fullName || undefined,
+      email: user.email || undefined,
+      contact: user.phone || undefined,
+    });
+  }
+
+  @UseGuards(TenantGuard)
+  @Post('verify-autopay')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify Razorpay recurring mandate signature and activate store' })
+  async verifyAutopay(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body()
+    body: {
+      razorpay_payment_id: string;
+      razorpay_subscription_id: string;
+      razorpay_signature: string;
+    }
+  ) {
+    return this.razorpaySubService.verifyAutopayMandate({
+      razorpay_payment_id: body.razorpay_payment_id,
+      razorpay_subscription_id: body.razorpay_subscription_id,
+      razorpay_signature: body.razorpay_signature,
+      tenantId: tenant.tenantId,
+      actorId: user.userId,
+    });
+  }
+
+  @UseGuards(TenantGuard)
+  @Post('cancel-autopay')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Cancel recurring Autopay mandate for merchant subscription' })
+  async cancelAutopay(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser
+  ) {
+    return this.razorpaySubService.cancelAutopay(tenant.tenantId, user.userId);
+  }
+
+  @UseGuards(TenantGuard)
+  @Get('mandate-status')
+  @ApiOperation({ summary: 'Get current Autopay mandate status and upcoming renewal date' })
+  async getMandateStatus(@CurrentTenant() tenant: TenantContext) {
+    const sub = await this.prisma.subscription.findFirst({
+      where: { tenantId: tenant.tenantId },
+      orderBy: { createdAt: 'desc' },
+      include: { plan: true },
+    });
+
+    if (!sub) return { autopayEnabled: false, mandateStatus: null, nextBillingAt: null };
+
+    return {
+      autopayEnabled: sub.autopayEnabled,
+      mandateStatus: sub.mandateStatus,
+      nextBillingAt: sub.nextBillingAt,
+      currentPeriodEnd: sub.currentPeriodEnd,
+      cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+      plan: sub.plan,
+    };
   }
 
   @UseGuards(TenantGuard)

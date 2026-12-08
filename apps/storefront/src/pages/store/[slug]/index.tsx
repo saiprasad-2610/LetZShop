@@ -30,8 +30,9 @@ import { ThemeWrapper } from '../../../components/ThemeWrapper';
 import { StoreHeader } from '../../../components/StoreHeader';
 import { StoreFooter } from '../../../components/StoreFooter';
 import { SafeImage } from '../../../components/ui/SafeImage';
-import { formatPaise } from '@simply/ui';
+import { formatPaise, isFlagshipTheme } from '@simply/ui';
 import { getSellerStorePreviewUrl } from '../../../utils/config';
+import { FlagshipThemeRenderer } from '../../../components/storefront/FlagshipThemeRenderer';
 import { useStorefrontI18n } from '@simply/i18n';
 import { logWhatsappEnquiry } from '../../../utils/enquiry';
 import { getProductTranslation } from '../../../utils/productTranslation';
@@ -322,10 +323,27 @@ export default function StoreHomePage() {
         </div>
       )}
 
-      <StoreHeader store={store} themeConfig={themeConfig} />
+      <StoreHeader store={store} themeConfig={themeConfig} categories={categories} products={products} />
 
       <main data-brand-page="home" className="[overflow-wrap:anywhere] space-y-8 sm:space-y-12 pb-32 sm:pb-20">
         <style jsx global>{`[data-brand-page="home"] [data-theme-accent] { max-width: 100%; flex-wrap: wrap; } [data-brand-page="home"] [data-theme-accent] span { min-width: 0; } [data-brand-page="home"] [data-theme-hero] a { max-width: 100%; }`}</style>
+        {isFlagshipTheme(themeCode) ? (
+          <FlagshipThemeRenderer
+            themeCode={themeCode}
+            store={store}
+            products={products}
+            categories={categories}
+            themeConfig={themeConfig}
+            reviews={storeData?.reviews}
+            activeCategory={activeCategory}
+            onSelectCategory={setActiveCategory}
+            addingId={addingId}
+            addedId={addedId}
+            onQuickAdd={handleQuickAdd}
+            getLink={getLink}
+          />
+        ) : (
+        <>
         {/* =========================================================================
             1. HERO COMPOSITION (GENUINELY DISTINCT ACROSS 6 THEMES)
         ========================================================================= */}
@@ -2477,6 +2495,8 @@ export default function StoreHomePage() {
               </div>
             </div>
           </section>
+        )}
+        </>
         )}
       </main>
 

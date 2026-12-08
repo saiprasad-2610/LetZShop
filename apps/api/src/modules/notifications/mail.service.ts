@@ -1122,6 +1122,116 @@ export class MailService {
     `;
     return this.sendEmail(params.to, subject, html);
   }
+
+  /**
+   * Sends lifecycle notifications for LetzShop SaaS subscription & Autopay mandates.
+   */
+  public async sendSubscriptionAutopayEmail(params: {
+    to: string;
+    merchantName: string;
+    storeName: string;
+    planName: string;
+    amountPaise?: number;
+    invoiceNumber?: string;
+    periodEnd?: string;
+    type: 'ACTIVATED' | 'RENEWED' | 'HALTED' | 'CANCELLED' | 'EXPIRED';
+    dashboardUrl?: string;
+  }): Promise<boolean> {
+    const sellerUrl =
+      params.dashboardUrl ||
+      `${(process.env.SELLER_DASHBOARD_URL || 'http://localhost:3001').replace(/\/+$/, '')}/subscription`;
+
+    const templates: Record<
+      typeof params.type,
+      { subject: string; badge: string; accent: string; body: string; cta: string }
+    > = {
+      ACTIVATED: {
+        subject: `Autopay Activated — ${params.planName} (${params.storeName})`,
+        badge: 'Autopay Mandate Active',
+        accent: '#059669',
+        body: `Your recurring Autopay mandate for <strong>${params.planName}</strong> is now active. Your storefront <strong>${params.storeName}</strong> is live, and future renewals will process automatically on <strong>${params.periodEnd || 'your next billing date'}</strong>.`,
+        cta: 'View Subscription & Invoice',
+      },
+      RENEWED: {
+        subject: `Subscription Renewed — ${params.planName} (${params.storeName})`,
+        badge: 'Automatic Renewal Successful',
+        accent: '#059669',
+        body: `Your recurring Autopay renewal for <strong>${params.planName}</strong> succeeded. Your store <strong>${params.storeName}</strong> remains live until <strong>${params.periodEnd || 'the end of your billing cycle'}</strong>.`,
+        cta: 'Download Receipt & Manage Plan',
+      },
+      HALTED: {
+        subject: `Action Required: Autopay Renewal Failed for ${params.storeName}`,
+        badge: 'Autopay Mandate Halted',
+        accent: '#dc2626',
+        body: `Automatic renewal for your <strong>${params.planName}</strong> plan failed after multiple gateway retries. Your public storefront <strong>${params.storeName}</strong> has been paused. Please re-authorize your UPI Autopay or Card mandate to restore public access immediately.`,
+        cta: 'Re-authorize Autopay Now',
+      },
+      CANCELLED: {
+        subject: `Autopay Cancelled — ${params.storeName}`,
+        badge: 'Autopay Cancelled',
+        accent: '#d97706',
+        body: `Your recurring Autopay mandate for <strong>${params.planName}</strong> has been cancelled. Your storefront <strong>${params.storeName}</strong> will remain active until <strong>${params.periodEnd || 'the end of your paid period'}</strong>, with no further automatic charges.`,
+        cta: 'Manage Subscription',
+      },
+      EXPIRED: {
+        subject: `Subscription Expired — ${params.storeName} Moved to Private Preview`,
+        badge: 'Subscription Expired',
+        accent: '#dc2626',
+        body: `Your subscription period for <strong>${params.storeName}</strong> has ended and the store has been moved to Private Preview mode (all your products and data are safely preserved). Renew or enable Autopay anytime to go live again.`,
+        cta: 'Renew Plan Now',
+      },
+    };
+
+    const tpl = templates[params.type];
+    const amountRow =
+      typeof params.amountPaise === 'number' && params.amountPaise > 0
+        ? `<p style="margin: 0 0 6px 0; font-size: 13px; color: #334155;"><strong>Amount Paid:</strong> ${formatPaise(params.amountPaise)}</p>`
+        : '';
+    const invoiceRow = params.invoiceNumber
+      ? `<p style="margin: 0 0 6px 0; font-size: 13px; color: #334155;"><strong>Invoice #:</strong> ${params.invoiceNumber}</p>`
+      : '';
+    const periodRow = params.periodEnd
+      ? `<p style="margin: 0; font-size: 13px; color: #334155;"><strong>Current Period End:</strong> ${params.periodEnd}</p>`
+      : '';
+
+    const html = `
+      <!DOCTYPE html>
+      <html>
+      <head><meta charset="utf-8"/></head>
+      <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b;">
+        <div style="max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; padding: 32px;">
+          <div style="margin-bottom: 20px;">
+            <span style="display: inline-block; padding: 4px 10px; border-radius: 999px; background-color: ${tpl.accent}1a; color: ${tpl.accent}; font-size: 12px; font-weight: 700;">
+              ${tpl.badge}
+            </span>
+          </div>
+          <p style="font-size: 15px; margin: 0 0 14px 0;">Hello <strong>${params.merchantName}</strong>,</p>
+          <p style="font-size: 14px; line-height: 1.6; color: #334155; margin: 0 0 20px 0;">
+            ${tpl.body}
+          </p>
+          ${
+            amountRow || invoiceRow || periodRow
+              ? `<div style="background-color: #f1f5f9; border-radius: 8px; padding: 16px; margin-bottom: 22px; border: 1px solid #e2e8f0;">
+                  <p style="margin: 0 0 6px 0; font-size: 13px; color: #334155;"><strong>Plan:</strong> ${params.planName}</p>
+                  ${amountRow}${invoiceRow}${periodRow}
+                </div>`
+              : ''
+          }
+          <div style="text-align: center; margin: 24px 0 12px 0;">
+            <a href="${sellerUrl}" style="background-color: ${tpl.accent}; color: #ffffff; padding: 12px 26px; font-size: 14px; font-weight: 600; text-decoration: none; border-radius: 8px; display: inline-block;">
+              ${tpl.cta}
+            </a>
+          </div>
+          <p style="font-size: 12px; color: #94a3b8; text-align: center; margin: 20px 0 0 0; border-top: 1px solid #f1f5f9; padding-top: 14px;">
+            — LetzShop Platform Billing
+          </p>
+        </div>
+      </body>
+      </html>
+    `;
+
+    return this.sendEmail(params.to, tpl.subject, html);
+  }
 }
 
 

@@ -157,7 +157,8 @@ export class SimplyApiClient {
       (activeBase.includes('localhost:4000') || !activeBase)
     ) {
       const host = window.location.hostname.toLowerCase();
-      if (host.includes('onrender.com') || host.includes('letzshop.store') || (host !== 'localhost' && host !== '127.0.0.1')) {
+      const isLocalHost = host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1';
+      if (!isLocalHost && (host.includes('onrender.com') || host.includes('letzshop.store') || host.includes('.'))) {
         activeBase = 'https://simply-ecommerce-api.onrender.com';
       }
     }
@@ -333,6 +334,8 @@ export class SimplyApiClient {
       this.request('catalog/products', { params }),
     getProduct: (id: string) => this.request(`catalog/products/${id}`),
     createProduct: (data: any) => this.request('catalog/products', { method: 'POST', body: data }),
+    bulkImport: (data: { products: any[]; updateExisting?: boolean }) =>
+      this.request('catalog/products/bulk-import', { method: 'POST', body: data }),
     updateProduct: (id: string, data: any) =>
       this.request(`catalog/products/${id}`, { method: 'PUT', body: data }),
     duplicateProduct: (id: string) =>
@@ -500,6 +503,26 @@ export class SimplyApiClient {
       }),
     devActivate: (planId: string, durationDays = 30) =>
       this.request('subscriptions/dev-activate', { method: 'POST', body: { planId, durationDays } }),
+    createAutopaySubscription: (planId: string) =>
+      this.request('subscriptions/create-autopay-subscription', {
+        method: 'POST',
+        body: { planId },
+      }),
+    verifyAutopay: (data: {
+      razorpay_payment_id: string;
+      razorpay_subscription_id: string;
+      razorpay_signature: string;
+    }) =>
+      this.request('subscriptions/verify-autopay', {
+        method: 'POST',
+        body: data,
+      }),
+    cancelAutopay: () =>
+      this.request('subscriptions/cancel-autopay', {
+        method: 'POST',
+      }),
+    getMandateStatus: () =>
+      this.request('subscriptions/mandate-status'),
     downloadInvoicePdf: async (invoiceId: string): Promise<Blob> => {
       let activeBase = this.baseUrl;
       if (
@@ -508,7 +531,8 @@ export class SimplyApiClient {
         (activeBase.includes('localhost:4000') || !activeBase)
       ) {
         const host = window.location.hostname.toLowerCase();
-        if (host.includes('onrender.com') || host.includes('letzshop.store') || (host !== 'localhost' && host !== '127.0.0.1')) {
+        const isLocalHost = host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1';
+        if (!isLocalHost && (host.includes('onrender.com') || host.includes('letzshop.store') || host.includes('.'))) {
           activeBase = 'https://simply-ecommerce-api.onrender.com';
         }
       }
@@ -664,6 +688,7 @@ export class SimplyApiClient {
       maxStaff?: number;
       maxStorageMb?: number;
       customDomainAllowed?: boolean;
+      bulkImportAllowed?: boolean;
       isPublic?: boolean;
       gstEnabled?: boolean;
       gstPercent?: number;

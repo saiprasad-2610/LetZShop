@@ -224,6 +224,8 @@ export class StoresService {
       id: fullStore?.id,
       name: fullStore?.name,
       slug: fullStore?.slug,
+      subdomain: fullStore?.subdomain || (fullStore?.slug ? sanitizeSubdomain(fullStore.slug) : null),
+      customDomain: fullStore?.customDomain || null,
       description: fullStore?.description,
       status: fullStore?.status,
       defaultCurrency: fullStore?.defaultCurrency || 'INR',

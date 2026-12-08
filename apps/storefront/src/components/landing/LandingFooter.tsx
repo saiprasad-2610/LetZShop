@@ -1,5 +1,6 @@
 import { LANDING_ANCHORS, scrollToLandingAnchor } from './anchors';
 import React from 'react';
+import Link from 'next/link';
 import { ShieldCheck, Mail, Globe } from 'lucide-react';
 import { useLandingI18n } from '@simply/i18n';
 
@@ -142,13 +143,13 @@ export const LandingFooter: React.FC<LandingFooterProps> = ({ sellerUrl }) => {
             </div>
 
             <div className="flex items-center gap-3">
-              <a href={`#${LANDING_ANCHORS.features}`} onClick={(e) => handleNavClick(e, `#${LANDING_ANCHORS.features}`)} className="hover:text-slate-700 transition">
+              <Link href="/terms" className="hover:text-slate-700 transition">
                 {t('landing.terms')}
-              </a>
+              </Link>
               <span>•</span>
-              <a href={`#${LANDING_ANCHORS.features}`} onClick={(e) => handleNavClick(e, `#${LANDING_ANCHORS.features}`)} className="hover:text-slate-700 transition">
+              <Link href="/privacy" className="hover:text-slate-700 transition">
                 {t('landing.privacy')}
-              </a>
+              </Link>
             </div>
           </div>
         </div>
