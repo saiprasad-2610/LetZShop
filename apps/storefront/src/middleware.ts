@@ -59,7 +59,9 @@ export function middleware(req: NextRequest) {
     hostname !== rootDomain &&
     hostname !== `www.${rootDomain}` &&
     hostname !== 'localhost' &&
-    hostname !== '127.0.0.1'
+    hostname !== '127.0.0.1' &&
+    !hostname.endsWith('.onrender.com') &&
+    !hostname.endsWith('.vercel.app')
   ) {
     // Custom domain support (e.g. www.sairamtea.com or sairamtea.com)
     tenantIdentifier = hostname;
