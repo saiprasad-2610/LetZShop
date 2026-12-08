@@ -3,6 +3,7 @@ import {
   HttpException,
   Injectable,
   Inject,
+  Logger,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { PrismaClient, OtpPurpose } from "@prisma/client";
@@ -28,6 +29,7 @@ export const maskOtpEmail = (email: string) =>
 
 @Injectable()
 export class EmailOtpService {
+  private readonly logger = new Logger(EmailOtpService.name);
   readonly expirySeconds = 600;
   readonly maxAttempts = 5;
   constructor(
@@ -100,8 +102,12 @@ export class EmailOtpService {
         "Unable to send verification code. Please check your details or contact support.",
       );
     }
+    const skipEmailDelivery =
+      this.config?.get<string>("DISABLE_EMAIL_OTP") === "true";
     const id = randomUUID();
-    const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+    const code = skipEmailDelivery
+      ? "123456"
+      : randomInt(0, 1_000_000).toString().padStart(6, "0");
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
       // Database locks make limits effective across workers, including simultaneous sends.
@@ -172,11 +178,18 @@ export class EmailOtpService {
       throw new BadRequestException('Registration is unavailable for these details. Please sign in or use account recovery.');
     }
     let sent = false;
-    try {
-      sent = email
-        ? await this.mail.sendVerificationOtp(email, code, 10)
-        : Boolean((await this.sms.sendOtp(phone, code)).success);
-    } catch {}
+    if (skipEmailDelivery) {
+      this.logger.warn(
+        "[AUTH] DISABLE_EMAIL_OTP=true — skipping outbound OTP email delivery for test environment.",
+      );
+      sent = true;
+    } else {
+      try {
+        sent = email
+          ? await this.mail.sendVerificationOtp(email, code, 10)
+          : Boolean((await this.sms.sendOtp(phone, code)).success);
+      } catch {}
+    }
     if (!sent) {
       await this.prisma.otpChallenge.update({
         where: { id },
@@ -190,16 +203,22 @@ export class EmailOtpService {
       where: { id },
       data: { deliveredAt: new Date() },
     });
-    return this.sentResponse(id, email);
+    return this.sentResponse(id, email, skipEmailDelivery);
   }
 
-  private sentResponse(id: string, email: string | null) {
+  private sentResponse(
+    id: string,
+    email: string | null,
+    testBypass = false,
+  ) {
     return {
       challengeId: id,
       expiresInSeconds: this.expirySeconds,
       resendAfterSeconds: 60,
       maskedEmail: email ? maskOtpEmail(email) : undefined,
-      message: email
+      message: testBypass
+        ? "Test mode active: enter OTP 123456 to continue."
+        : email
         ? `Verification code sent to ${maskOtpEmail(email)}`
         : "Verification code sent to your registered mobile number.",
     };
